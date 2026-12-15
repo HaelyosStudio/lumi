@@ -31,7 +31,7 @@ Object.assign(SK, {
   fire: { n: 'Pompier', u: ' flammes', st: [1, 2, 3], need: 11, but: 'Éteindre les flammes avec la lance, sans vider le réservoir.', show: 'Monte ou baisse la lance, appuie sur Eau pour arroser.', pads: [['l', 'Bas', '←', 'g'], ['r', 'Haut', '→', 'd'], ['a', 'Eau', 'Espace', 'bas']], act: k => [(k.r ? 1 : 0) - (k.l ? 1 : 0), k.a ? 1 : -1] }
 });
 Object.assign(SK.jump, { need: 1 }); Object.assign(SK.field, { need: 3 }); Object.assign(SK.house, { need: 5 }); Object.assign(SK.car, { need: 7 });
-const IDS = Object.keys(ENVS).filter(id => SK[id]), fmt = v => (Math.round(v * 10) / 10).toLocaleString('fr-FR');
+const IDS = Object.keys(ENVS).filter(id => SK[id]); Object.assign(SK, wSk(), SK_EXTRA); const fmt = v => (Math.round(v * 10) / 10).toLocaleString('fr-FR');
 let G = { name: 'Lumi', col: 'peche', born: 0, food: 70, clean: 80, joy: 75, energy: 100, fruits: 6, coins: 15, inv: {}, known: {}, jobs: {}, season: 'auto', sk: {}, seen: {}, recent: [], mute: false, last: Date.now(), crop: 0 };
 rpInit();
 const L = {}; // cerveaux
@@ -67,7 +67,7 @@ let AC;
 function snd(f, d = .12, type = 'sine', v = .07, to = f) { if (G.mute || !AC) return; try { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime; o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(AC.destination); o.start(); o.stop(t + d); } catch (e) { } }
 const chirp = (k = 1) => { snd(620 * k, .09, 'sine', .08, 900 * k); setTimeout(() => snd(820 * k, .12, 'sine', .07, 1150 * k), 90); };
 const fan = () => [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => snd(f, .2, 'triangle', .08), i * 95));
-const EV = { jump: () => snd(320, .12, 'sine', .05, 560), yum: (x, y) => { burst('conf', x, y, 5); snd(700, .1, 'sine', .07, 1000); }, yuck: (x, y) => { burst('terre', x, y, 6); snd(220, .25, 'sawtooth', .03, 120); env.yuck = env.t + .8; }, goal: (x, y) => { burst('conf', x, y, 22); fan(); }, ok: () => snd(880, .08, 'sine', .045, 1180), splash: (x, y) => { burst('eau', x, y, 16); snd(500, .25, 'sine', .06, 120); }, bump: (x, y) => { burst('terre', x, y, 10); snd(160, .2, 'triangle', .1, 70); }, fall: (x, y) => { burst('terre', x, y, 8); snd(260, .25, 'triangle', .08, 110); }, ripe: (x, y) => { burst('conf', x, y, 10); chirp(1.2); }, drop2: () => snd(420, .1, 'sine', .05, 260), poof: (x, y) => burst('terre', x, y, 4) };
+const EV = { hit: (x, y) => { burst('conf', x, y, 5); snd(200, .08, 'square', .05, 90); }, crit: (x, y) => { burst('conf', x, y, 14); snd(420, .12, 'square', .06, 180); }, jump: () => snd(320, .12, 'sine', .05, 560), yum: (x, y) => { burst('conf', x, y, 5); snd(700, .1, 'sine', .07, 1000); }, yuck: (x, y) => { burst('terre', x, y, 6); snd(220, .25, 'sawtooth', .03, 120); env.yuck = env.t + .8; }, goal: (x, y) => { burst('conf', x, y, 22); fan(); }, ok: () => snd(880, .08, 'sine', .045, 1180), splash: (x, y) => { burst('eau', x, y, 16); snd(500, .25, 'sine', .06, 120); }, bump: (x, y) => { burst('terre', x, y, 10); snd(160, .2, 'triangle', .1, 70); }, fall: (x, y) => { burst('terre', x, y, 8); snd(260, .25, 'triangle', .08, 110); }, ripe: (x, y) => { burst('conf', x, y, 10); chirp(1.2); }, drop2: () => snd(420, .1, 'sine', .05, 260), poof: (x, y) => burst('terre', x, y, 4) };
 
 /* ===== Prairie ===== */
 let mode = 'egg', home, tool = null, hot = null; // tool: 'wash'
@@ -239,6 +239,7 @@ function curve() {
   const x = i => 5 + i * (w - 12) / Math.max(12, q.length - 1); k.beginPath(); q.forEach((v, i) => k.lineTo(x(i), y(v))); k.strokeStyle = '#ff7d6b'; k.lineWidth = 3; k.lineJoin = k.lineCap = 'round'; k.stroke(); k.fillStyle = '#ff7d6b'; k.beginPath(); k.arc(x(q.length - 1), y(q.at(-1)), 4.5, 0, TAU); k.fill();
 }
 function panel() {
+  if (phase === 'pot') { $('#panel').innerHTML = potHtml(); return; } if (phase === 'dojo') { $('#panel').innerHTML = dojoHtml(); return; }
   const p = $('#panel'), k = SK[cur], car = !!ENVS[cur].design, n = esc(G.name); let h = `<div class="tabs"><button data-a="solo" class="${['solo', 'tired', 'hungry'].includes(phase) ? 'on' : ''}">Elle apprend seule</button><button data-a="demo" class="${['solo', 'tired', 'hungry'].includes(phase) ? '' : 'on'}">${car ? 'Je construis' : 'Je lui montre'}</button></div>`;
   if (phase === 'solo') h += `<div class="stat" id="st"></div><canvas class="curve" role="img" aria-label="Courbe de progrès"></canvas><div class="row"><button class="leaf" id="good" data-a="good">Bravo !</button><button id="bad" data-a="bad">Pas ça</button><button data-a="speed" style="flex:0 0 76px" aria-label="Vitesse">×${speed}</button></div><p class="mut" id="hint" style="margin:8px 0 0">${car ? `À chaque essai, ${n} imagine 16 ${cur === 'car' ? 'voitures et garde les idées qui roulent le plus loin' : 'ponts et garde ceux qui tiennent avec le moins de matériaux'}.` : `${k.but} À chaque essai, ${n} imagine 16 variantes et garde ce qui marche.`}</p>`;
   if (phase === 'tired') h += `<p><b>${n} est épuisée.</b> En dormant, elle reprend des forces et s’entraîne en rêve.</p><div class="row"><button class="go" data-a="sleep">La coucher</button></div>`;
@@ -258,12 +259,14 @@ function rec() {
   $('#pads').innerHTML = three ? `<div>${p.slice(0, -1).map(b).join('')}</div><div>${b(p.at(-1))}</div>` : p.map(q => `<div>${b(q)}</div>`).join(''); $('#pads').hidden = false; toast(SK[cur].show, 2600);
 }
 function skillFrame(dt, ms) {
-  const l = brain(cur);
+  if (phase === 'pot') return; const l = phase === 'duel' ? null : brain(cur);
   if (phase === 'count') { waitT -= dt; if (waitT <= 0) { phase = 'rec'; act = o => { const a = SK[cur].act(keys); demo.push([o, a]); if (demo.length > 4000) demo.shift(); return a; }; } return; }
-  if (phase === 'solo' || phase === 'rec' || phase === 'shop' || phase === 'shoptest' || phase === 'work') {
+  if (phase === 'solo' || phase === 'rec' || phase === 'shop' || phase === 'shoptest' || phase === 'work' || phase === 'duel' || phase === 'dojo') {
     acc += dt * (phase === 'solo' ? speed : phase === 'work' ? 2.2 : 1); const t0 = now(); while (acc > DT) { acc -= DT; if (!env.done && act) env.step(act); if (now() - t0 > 12) { acc = 0; break; } }
     for (const e of env.events) if (EV[e.type]) EV[e.type](X(e.x), Y(e.y)); env.events.length = 0;
   }
+  if (phase === 'duel' && env.done) { waitT += dt; if (waitT > 1.8) duelEnd(); }
+  if (phase === 'dojo' && env.done) { mk(brain(cur).m.slice()); env.live = true; }
   if (phase === 'work') { if (env.done) { waitT += dt; bgLearn(ms * .6); if (waitT > 2.4) finishWork(); } }
   if (phase === 'solo') {
     if (genDone === 0) { if (l.work(ms, ctxOf(cur))) { genDone = 1; ev2 = new Evaluator(ENVS[cur], l.m.slice(), ctxOf(cur)); } }
@@ -277,7 +280,7 @@ function skillFrame(dt, ms) {
   }
 }
 function brainView() { // petit schéma du réseau, en direct
-  if (!keep.h || ENVS[cur].design || phase !== 'solo') return; const w = 112, h = 92, x0 = 14, y0 = 74; cx.save(); cx.translate(x0, y0); cx.globalAlpha = .9; fill(cx, '#fffaf0', c => rr(c, 0, 0, w, h, 18)); cx.globalAlpha = 1;
+  if (!keep.h || !ENVS[cur] || ENVS[cur].design || phase !== 'solo') return; const w = 112, h = 92, x0 = 14, y0 = 74; cx.save(); cx.translate(x0, y0); cx.globalAlpha = .9; fill(cx, '#fffaf0', c => rr(c, 0, 0, w, h, 18)); cx.globalAlpha = 1;
   const l = [keep.x, keep.h, keep.y].map((a, i) => a.map((v, j) => [18 + i * 38, h / 2 + (j - (a.length - 1) / 2) * Math.min(10, 72 / a.length) * (i === 2 ? 2.2 : 1), clamp(v, -1, 1)]));
   for (const [A, B] of [[l[0], l[1]], [l[1], l[2]]]) for (const a of A) for (const b of B) { const s = Math.abs(a[2] * b[2]); if (s > .25) { cx.globalAlpha = s * .6; line(cx, a[2] * b[2] > 0 ? '#f2a91f' : '#8f7ad0', 1.3, c => { c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); }); } }
   cx.globalAlpha = 1; l.flat().forEach(a => fill(cx, a[2] > .1 ? '#f2a91f' : a[2] < -.1 ? '#8f7ad0' : '#dccbb3', c => ell(c, a[0], a[1], 2.4 + Math.abs(a[2]) * 1.8, 2.4 + Math.abs(a[2]) * 1.8))); cx.restore();
@@ -336,14 +339,14 @@ const ACT = {
   menu: () => menuSheet(), loc: () => locSheet(),
   geo: () => { const m = $('#locmsg'); if (!navigator.geolocation) { m.textContent = 'Position indisponible : entre ta ville.'; return; } m.textContent = 'Recherche…'; navigator.geolocation.getCurrentPosition(q => setLoc(q.coords.latitude, q.coords.longitude, ''), () => { const m2 = $('#locmsg'); if (m2) m2.textContent = 'Position refusée : entre le nom de ta ville.'; }, { timeout: 9000, maximumAge: 6e5 }); },
   city: async () => { const v = $('#city').value.trim(), m = $('#locmsg'); if (!v) return; m.textContent = 'Recherche…'; try { const j = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(v)}&count=1&language=fr&format=json`), r = j.results && j.results[0]; if (!r) { m.textContent = 'Ville introuvable.'; return; } setLoc(r.latitude, r.longitude, r.name); } catch (e) { m.textContent = 'Recherche impossible pour l’instant.'; } },
-  noloc: () => { G.loc = false; REAL.on = REAL.ok = false; topSig = ''; $('#sheet').hidden = true; save(); top(); }, shop: () => foodSheet('shop'), job: jobSheet, pot: () => { potSel = null; potSheet(); }, dojo: () => dojoSheet(), mast: masterySheet, tabp: () => foodSheet('pantry'), tabs: () => foodSheet('shop'),
+  noloc: () => { G.loc = false; REAL.on = REAL.ok = false; topSig = ''; $('#sheet').hidden = true; save(); top(); }, shop: () => foodSheet('shop'), job: jobSheet, pot: startPot, dojo: () => dojoSheet(), mast: masterySheet, tabp: () => foodSheet('pantry'), tabs: () => foodSheet('shop'),
   season: () => { G.season = SEA_ORDER[(SEA_ORDER.indexOf(G.season) + 1) % 5]; REAL.on = REAL.ok && G.season === 'auto'; wx.kind = REAL.on ? REAL.kind : 'clair'; wx.t = 0; wp = []; menuSheet(); save(); }, ask: () => menuSheet(1), close: () => { $('#sheet').hidden = true; }, mute: () => { G.mute = !G.mute; menuSheet(); save(); },
   reset: () => { try { localStorage.removeItem(KEY); } catch (e) { } for (const k in L) delete L[k]; G = { ...G, born: 0, food: 70, clean: 80, joy: 75, energy: 100, fruits: 6, coins: 15, inv: {}, known: {}, jobs: {}, sk: {}, seen: {}, recent: [], ms: undefined, wl: undefined, dd: undefined, pot: undefined, dojo: null, arena: 0 }; rpInit(); mode = 'egg'; top(); dock(); eggSheet(); },
   hatch: () => { if (crack) return; G.name = ($('#nm').value.trim() || 'Lumi').slice(0, 12); crack = 1; chirp(.7); $('#sheet').hidden = true; setTimeout(() => { crack = 0; G.born = Date.now(); IDS.filter(open).forEach(i => G.seen[i] = 1); mkHome(); go('home'); home.b.setPosition(V(0, .8)); home.b.setLinearVelocity(V(0, 6)); feel('happy', 'open', 2.5); burst('conf', W / 2, GY - 80, 36); fan(); setTimeout(() => toast(`${G.name} ne sait encore rien faire. Appuie sur Apprendre !`, 4500), 1400); }, calm ? 100 : 1100); },
   feed: () => foodSheet('pantry'),
   wash: () => { tool = tool === 'wash' ? null : 'wash'; if (tool) toast('Frotte-la avec l’éponge.'); dock(); },
   play: () => { if (home.ball) { home.bt = 0; return; } if (G.energy < 5) { toast(`${G.name} est trop fatiguée pour jouer.`); return; } const b = home.ball = home.w.createBody({ type: 'dynamic', position: V(1, 4), angularDamping: .5 }); b.createFixture({ shape: new P.Circle(.32), density: .25, restitution: .75, friction: .4 }); home.bt = 25; dock(); },
-  learn: learnSheet, sleep, wake, back: () => { const l = brain(cur); l.pop = l.env = null; ev2 = im = null; go('home'); }, solo: () => tab('solo'), demo: () => { const l = brain(cur); l.pop = l.env = null; tab('demo'); },
+  learn: learnSheet, sleep, wake, back: () => { if (ENVS[cur]) { const l = brain(cur); l.pop = l.env = null; } ev2 = im = null; go('home'); }, solo: () => tab('solo'), demo: () => { const l = brain(cur); l.pop = l.env = null; tab('demo'); },
   speed: () => { speed = speed === 1 ? 3 : speed === 3 ? 8 : 1; $('[data-a=speed]').textContent = '×' + speed; },
   good: () => vote(1), bad: () => vote(-1), rec, imit: () => { if (G.energy < 3) { phase = 'tired'; panel(); return; } G.energy -= 2; phase = 'imit'; im = new Imitator(ENVS[cur], demo); ev2 = null; panel(); top(); },
   mine: () => { const l = brain(cur); l.m = (ENVS[cur].design ? myCar : im.th).slice(); l.reset(ENVS[cur].design ? .1 : .12); reward(cur, cmp[0]); done(); }, hers: () => done(),

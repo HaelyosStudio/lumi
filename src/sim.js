@@ -558,6 +558,41 @@ class Fire extends Base {
 const ENVS = { walk: Walk, catch: Catch, jump: Jump, fish: Fish, ball: Ball, field: Field, swing: Swing, xylo: Xylo, house: House, rocket: Rocket, car: Car, bridge: Bridge, drive: Drive, crepe: Crepe, garden: Garden, juggle: Juggle, mail: Mail, fire: Fire };
 
 /* ===== Cerveau : petit réseau de neurones ===== */
+
+/* Armes : s'entraîner sur un mannequin qui bouge et qui riposte */
+class Strike extends Base {
+  static inp = 6; static out = 2; static bin = [0, 1];
+  constructor(seed) { super(seed); this.max = 26; this.cfg = this.constructor.cfg; this.px = -1.5; this.dx = 2; this.t0 = this.r() * 6; this.cd = 0; this.hits = 0; this.sh = 0; this.hurt = 0; this.tel = 0; this.lunge = 0; this.dvx = 0; this.nexta = 2 + this.r() * 2; this.sw = 0; this.flash = 0; this.face = 1; }
+  obs() { return [clamp((this.dx - this.px) / 4, -1.5, 1.5), clamp(this.dvx / 2, -1.5, 1.5), this.tel > 0 ? 1 : -1, this.cd <= 0 ? 1 : -1, this.cfg.reach / 4, this.px / 4]; }
+  tick(a) {
+    const c = this.cfg, ox = this.dx; this.dx = 1.5 + 1.8 * Math.sin(this.t * .9 + this.t0); this.dvx = (this.dx - ox) / DT;
+    this.px = clamp(this.px + clamp(a[0], -1, 1) * 4 * DT, -4, 4); this.cd -= DT; this.sw = Math.max(0, this.sw - DT * 4); this.flash = Math.max(0, this.flash - DT * 4); this.hurt = Math.max(0, this.hurt - DT * 3);
+    const dist = Math.abs(this.dx - this.px); this.face = Math.sign(this.dx - this.px) || 1;
+    this.nexta -= DT; if (this.nexta <= 0 && this.tel <= 0 && this.lunge <= 0) { this.tel = .7; this.nexta = 3 + this.r() * 2; }
+    if (this.tel > 0) { this.tel -= DT; if (this.tel <= 0) { this.lunge = .25; if (dist < 1.3) { this.hurt = 1; this.score = Math.max(0, this.score - .8); this.ev('splash', this.px, .5); } } }
+    if (this.lunge > 0) this.lunge -= DT;
+    if (a[1] > 0 && this.cd <= 0) { this.cd = c.cd; this.sw = 1; if (dist <= c.reach + .25) { this.hits++; this.score += c.cd * (c.k || 1) * (this.tel > 0 ? 1.5 : 1); this.flash = 1; this.ev('hit', this.dx, .8); } }
+    this.sh += Math.exp(-Math.abs(dist - c.reach * .8) * 1.2) * DT * .08; this.fit = this.score + this.sh;
+  }
+}
+class SBaton extends Strike { static cfg = { reach: 1.1, cd: .5 }; }
+class SEpee extends Strike { static cfg = { reach: 1.3, cd: .7 }; }
+class SLance extends Strike { static cfg = { reach: 2.1, cd: .9 }; }
+class SArc extends Strike { static cfg = { reach: 4.2, cd: 1, k: .8 }; }
+class SMarteau extends Strike { static cfg = { reach: 1.1, cd: 1.6 }; }
+class SFouet extends Strike { static cfg = { reach: 1.9, cd: .35 }; }
+/* Combat à l'écran : tout est calculé par fightStep (rpg.js) */
+class Duel extends Base {
+  constructor(seed, o) { super(seed); this.cfg = o; this.s = fightInit(o.w, o.tac, o.wl, o.ar, o.n, o.tr); this.max = 150; this.lsw = 0; this.esw = 0; this.pops = []; this.lh = 0; this.eh = 0; this.num = o.n; }
+  obs() { return []; }
+  tick() {
+    const s = this.s, h0 = s.me.hp, e0 = s.en.hp; fightStep(s, DT); this.lsw = Math.max(0, this.lsw - DT * 4); this.esw = Math.max(0, this.esw - DT * 4); this.lh = Math.max(0, this.lh - DT * 3); this.eh = Math.max(0, this.eh - DT * 3);
+    if (s.ev) { this.lsw = 1; this.eh = 1; this.pops.push({ x: 2.2, y: 1.4, t: 0, txt: (s.ev === 'crit' ? '!' : '') + '-' + Math.round(e0 - s.en.hp), c: s.ev === 'crit' }); this.ev(s.ev, 2.2, .8); }
+    if (s.me.hp < h0) { this.esw = 1; this.lh = 1; this.pops.push({ x: -2.2, y: 1.4, t: 0, txt: '-' + Math.max(1, Math.round(h0 - s.me.hp)) }); this.ev('splash', -2.2, .6); }
+    for (const p of this.pops) p.t += DT; this.pops = this.pops.filter(p => p.t < 1); if (s.res) this.done = true; this.score = s.res === 'win' ? 1 : 0;
+  }
+}
+Object.assign(ENVS, { w_baton: SBaton, w_epee: SEpee, w_lance: SLance, w_arc: SArc, w_marteau: SMarteau, w_fouet: SFouet, duel: Duel });
 const HID = 8;
 const nParams = E => E.design ? E.inp : (E.inp + 1) * HID + (HID + 1) * E.out;
 function forward(th, E, x, keep) {
