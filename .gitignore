@@ -1,0 +1,4 @@
+node_modules/
+save.json
+__pycache__/
+*.png
