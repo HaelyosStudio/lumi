@@ -80,3 +80,8 @@ div.sk{background:var(--wash);border-radius:20px;overflow:hidden}
 @media(max-height:440px){#side{top:60px}}
 
 .sk>div>span{display:block}.sk>div>span.mut{font-size:12px;opacity:.75}
+
+.xp{height:8px;border-radius:5px;background:#eadfc9;overflow:hidden;margin:4px 0}.xp i{display:block;height:100%;background:#ff9f5a;border-radius:5px;transition:width .3s}
+.ms{padding:8px 0;border-bottom:1px solid #eadfc9;display:grid;gap:2px}.ms>span,.plot>span{color:#75627f;font-size:13px}.sheet h3,.card h3{margin:12px 0 4px;font-size:15px}
+.plots{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:8px 0}.plot{background:#fff6e4;border-radius:14px;padding:10px;display:grid;gap:4px;text-align:center}.plot.ripe{background:#e6f6d5}.plot .em{font-size:30px}
+.duel{display:grid;grid-template-columns:1fr 1fr;gap:12px}.duel>div{display:grid;gap:2px}.hp{height:12px}.pick{margin-top:10px}
