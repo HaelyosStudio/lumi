@@ -204,8 +204,9 @@ function chassis(c, s, rider) {
 
 /* Activités */
 const face = (e, d = {}) => e.fell ? { eye: 'dizzy', mouth: 'o' } : d;
-const VIEW = { walk: [6.4, 5], jump: [8.6, 5.4], catch: [7, 7.6], ball: [9.6, 6], field: [9.8, 5], house: [7.4, 6.6], car: [9, 6], drive: [9.6, 6.4], fish: [9, 7.6], rocket: [9.6, 7.6], xylo: [9.6, 7.2], bridge: [14, 6.2], swing: [12.5, 7], crepe: [8, 6.4], garden: [10.5, 6.2], juggle: [9.5, 7], mail: [10.5, 6], fire: [11, 6.4] };
+const VIEW = { walk: [6.4, 5], jump: [8.6, 5.4], catch: [7, 7.6], ball: [9.6, 6], field: [9.8, 5], house: [7.4, 6.6], car: [9, 6], drive: [9.6, 6.4], fish: [9, 7.6], rocket: [9.6, 7.6], xylo: [9.6, 7.2], bridge: [14, 6.2], swing: [12.5, 7], crepe: [8, 6.4], garden: [10.5, 6.2], juggle: [9.5, 7], mail: [10.5, 6], fire: [11, 6.4], pot: [10, 6.4], duel: [10, 6] };
 function camOf(id, e) {
+  if (id === 'pot' || id === 'duel' || id.startsWith('w_')) return [0, 0];
   if (id === 'crepe' || id === 'garden' || id === 'juggle') return [0, 0]; if (id === 'mail') return [4.2, 0]; if (id === 'fire') return [1.7, 0];
   if (id === 'fish') return [1.6, -2.6]; if (id === 'rocket' || id === 'xylo') return [0, 0]; if (id === 'bridge') return [4.5, -1.6];
   if (id === 'swing') return [e.rel ? clamp(e.b.getPosition().x * .55 + 1.5, 1, 7) : 1.8, 0];
@@ -392,3 +393,57 @@ function drawParts(dt) {
   }
   parts = parts.filter(p => p.l > 0);
 }
+
+/* ===== Armes, mannequin, combat, potager ===== */
+for (const k of Object.keys(WEAP)) VIEW['w_' + k] = [10, 6];
+function weaponArt(c, w) { // la poignée est en 0,0 ; l'arme monte vers le haut (y négatif)
+  if (w === 'baton') line(c, '#a9764a', .1, c => { c.moveTo(0, .15); c.lineTo(0, -.95); }), line(c, '#d9a46b', .04, c => { c.moveTo(.02, .1); c.lineTo(.02, -.9); });
+  else if (w === 'epee') { fill(c, '#d9e2ea', c => { c.moveTo(-.07, -.2); c.lineTo(-.07, -1); c.lineTo(0, -1.15); c.lineTo(.07, -1); c.lineTo(.07, -.2); }); fill(c, '#e0a93b', c => rr(c, -.2, -.22, .4, .07, .03)); line(c, '#7a5a40', .09, c => { c.moveTo(0, -.15); c.lineTo(0, .12); }); }
+  else if (w === 'lance') { line(c, '#8d6b4f', .07, c => { c.moveTo(0, .3); c.lineTo(0, -1.5); }); fill(c, '#cfd8e0', c => { c.moveTo(-.1, -1.5); c.lineTo(0, -1.85); c.lineTo(.1, -1.5); }); }
+  else if (w === 'arc') { line(c, '#8d6b4f', .07, c => { c.moveTo(0, .45); c.quadraticCurveTo(.5, -.4, 0, -1.25); }); line(c, '#f4ece0', .02, c => { c.moveTo(0, .45); c.lineTo(0, -1.25); }); }
+  else if (w === 'marteau') { line(c, '#8d6b4f', .09, c => { c.moveTo(0, .2); c.lineTo(0, -.95); }); fill(c, '#9aa6b2', c => rr(c, -.3, -1.2, .6, .35, .06)); fill(c, '#c3ccd5', c => rr(c, -.3, -1.2, .6, .1, .05)); }
+  else line(c, '#b0704a', .06, c => { c.moveTo(0, .1); c.quadraticCurveTo(.1, -.6, .55, -.7); c.quadraticCurveTo(.9, -.75, .85, -1.05); });
+}
+const wHand = (e, id, x, y, face, sw, w) => at(cx, x + face * .42, y + .05, 0, c => { c.rotate(face * (1.15 - 1.9 * sw)); c.scale(face, 1); weaponArt(c, w); });
+function strikeDraw(e, id) {
+  const w = id.slice(2), tel = e.tel > 0 || e.lunge > 0, lx = e.dx + (e.lunge > 0 ? -e.face * .5 : 0);
+  at(cx, lx + (e.flash ? Math.sin(T * 60) * .04 : 0), 0, tel ? Math.sin(T * 30) * .05 : 0, c => {
+    fill(c, '#8d6b4f', c => rr(c, -.07, -1.5, .14, 1.5, .03)); fill(c, '#e6c56a', c => rr(c, -.38, -1.35, .76, .85, .2)); fill(c, tel ? '#ff7d6b' : '#e6c56a', c => ell(c, 0, -1.65, .33, .33)); line(c, '#b88f3a', .05, c => { c.moveTo(-.55, -1.1); c.lineTo(.55, -1.1); });
+    fill(c, '#3b2e2a', c => { ell(c, -.1, -1.7, .04, .04); ell(c, .1, -1.7, .04, .04); }); if (e.flash) fill(c, 'rgba(255,255,255,.55)', c => ell(c, 0, -1, .5, .7));
+  });
+  const arcK = w === 'arc' && e.sw > .5; if (arcK) at(cx, e.px + e.face * (.6 + (1 - e.sw) * 6), .7, 0, c => { c.scale(e.face, 1); line(c, '#8d6b4f', .04, c => { c.moveTo(-.25, 0); c.lineTo(.2, 0); }); fill(c, '#cfd8e0', c => { c.moveTo(.2, -.06); c.lineTo(.34, 0); c.lineTo(.2, .06); }); });
+  at(cx, e.px, .5, 0, c => mochi(c, me({ r: .5, look: [e.face, 0], arm: 1, eye: e.hurt > .3 ? 'sad' : e.sw > .4 ? 'happy' : 'open', mouth: e.hurt > .3 ? 'pout' : e.sw > .4 ? 'open' : 'smile' })));
+  wHand(e, id, e.px, .65, e.face, e.sw, w);
+  at(cx, 0, 5.3, 0, c => { c.fillStyle = '#fff'; c.font = '700 .45px Grandstander,sans-serif'; c.textAlign = 'center'; c.fillText(`${e.hits} coups`, 0, 0); });
+}
+for (const k of Object.keys(WEAP)) DRAW['w_' + k] = e => strikeDraw(e, 'w_' + k);
+const FOEC = ['#8bd17a', '#c98f5f', '#9a9ab8', '#e8e0cf', '#a39a8d', '#6fae6a', '#b9a7e8', '#ef8d6f', '#52506b', '#5fb7a7'];
+DRAW.duel = e => {
+  const s = e.s, f = s.en, n = e.num, col = FOEC[(n - 1) % 10], w = e.cfg.w, k = f.boss ? 1.45 : 1, ex = 2.4 - (e.esw > .5 ? .9 : 0);
+  at(cx, ex, .55 * k, 0, c => { c.scale(1 + Math.sin(T * 4) * .03, 1 - Math.sin(T * 4) * .03 - e.eh * .06); fill(c, col, c => ell(c, 0, 0, .6 * k, .55 * k)); if (e.eh > .3) fill(c, 'rgba(255,255,255,.55)', c => ell(c, 0, 0, .6 * k, .55 * k)); fill(c, '#fff', c => { ell(c, -.2 * k, -.1 * k, .13 * k, .15 * k); ell(c, .2 * k, -.1 * k, .13 * k, .15 * k); }); fill(c, '#2b2230', c => { ell(c, -.17 * k, -.08 * k, .06 * k, .08 * k); ell(c, .17 * k, -.08 * k, .06 * k, .08 * k); });
+    line(c, '#2b2230', .05, c => { c.moveTo(-.35 * k, -.3 * k); c.lineTo(-.08 * k, -.2 * k); c.moveTo(.35 * k, -.3 * k); c.lineTo(.08 * k, -.2 * k); c.moveTo(-.15 * k, .2 * k); c.quadraticCurveTo(0, .12 * k, .15 * k, .2 * k); }); if (f.boss) fill(c, '#ffd35c', c => { c.moveTo(-.4, -.5 * k); c.lineTo(-.3, -.85 * k); c.lineTo(-.12, -.6 * k); c.lineTo(0, -.9 * k); c.lineTo(.12, -.6 * k); c.lineTo(.3, -.85 * k); c.lineTo(.4, -.5 * k); }); });
+  const lx = -2.2 + (e.lsw > .5 ? .8 : 0);
+  at(cx, lx, .5, 0, c => mochi(c, me({ r: .5, look: [1, 0], arm: 1, eye: e.lh > .3 ? 'sad' : e.lsw > .4 ? 'happy' : 'open', mouth: e.lh > .3 ? 'pout' : e.lsw > .4 ? 'open' : 'smile' })));
+  wHand(e, 'duel', lx, .65, 1, e.lsw, w);
+  const bar = (x, v, m, cl, nm) => at(cx, x, 2.45, 0, c => { fill(c, 'rgba(0,0,0,.25)', c => rr(c, -.85, 0, 1.7, .2, .1)); fill(c, cl, c => rr(c, -.85, 0, Math.max(.02, 1.7 * v / m), .2, .1)); c.fillStyle = '#fff'; c.font = '700 .3px Grandstander,sans-serif'; c.textAlign = 'center'; c.fillText(nm, 0, -.1); });
+  bar(-2.2, s.me.hp, s.me.max, '#79c267', G.name); bar(2.4, f.hp, f.max, '#ff7d6b', f.n);
+  for (const p of e.pops) at(cx, p.x, p.y + p.t * .9, 0, c => { c.globalAlpha = 1 - p.t; c.fillStyle = p.c ? '#ffd35c' : '#fff'; c.strokeStyle = '#2b2230'; c.lineWidth = .06; c.font = `800 ${p.c ? .55 : .42}px Grandstander,sans-serif`; c.textAlign = 'center'; c.strokeText(p.txt, 0, 0); c.fillText(p.txt, 0, 0); });
+  at(cx, 0, 5.4, 0, c => { c.fillStyle = '#fff'; c.font = '700 .45px Grandstander,sans-serif'; c.textAlign = 'center'; c.fillText(`Adversaire ${n}/50`, 0, 0); });
+};
+DRAW.pot = e => {
+  const P = G.pot, sw = Math.sin(T * 1.6) * .04;
+  Array.from({ length: 8 }, (_, i) => P.p[i]).forEach((p, i) => {
+    const [x, y] = potXY(i), k = i < 4 ? 1 : .85, locked = i >= P.n;
+    at(cx, x, y, 0, c => { fill(c, locked ? 'rgba(120,100,80,.35)' : '#7a5236', c => rr(c, -.9, -.08, 1.8, .42, .18)); fill(c, locked ? 'rgba(150,130,100,.3)' : '#9a6b46', c => rr(c, -.85, -.1, 1.7, .22, .12)); if (locked) { c.fillStyle = '#fff'; c.font = '700 .4px Grandstander,sans-serif'; c.textAlign = 'center'; c.fillText('🔒', 0, .22); } c.fillStyle = 'rgba(255,255,255,.8)'; c.font = '700 .26px Grandstander,sans-serif'; c.textAlign = 'center'; c.fillText(String(i + 1), 0, .52); }, k);
+    if (!p) return; const cr = CROPS[p.c], g = clamp(1 - potLeft(p) / potDur(p.c, p.w), 0, 1);
+    at(cx, x, y + .1, sw * (.5 + i % 3 * .3), c => {
+      if (g < .12) fill(c, '#b98a5e', c => ell(c, 0, -.04, .16, .08));
+      else if (g < 1) { const h = .25 + g * .85; line(c, '#5fa56b', .06, c => { c.moveTo(0, 0); c.quadraticCurveTo(.05, -h * .5, 0, -h); }); const n = 1 + Math.floor(g * 4); for (let j = 0; j < n; j++) fill(c, g > .6 ? '#79c267' : '#a6dd78', c => ell(c, (j % 2 ? .16 : -.16) * (.6 + g), -h * (.35 + j * .14), .13 + g * .1, .07 + g * .05, j % 2 ? .5 : -.5)); }
+      else { line(c, '#5fa56b', .06, c => { c.moveTo(0, 0); c.lineTo(0, -.55); }); fill(c, '#79c267', c => { ell(c, -.22, -.3, .2, .09, -.5); ell(c, .22, -.3, .2, .09, .5); }); c.font = `${.55 + Math.sin(T * 5 + i) * .03}px sans-serif`; c.textAlign = 'center'; c.fillText(cr.e, 0, -.55); if (Math.sin(T * 3 + i) > .6) fill(c, '#ffd35c', c => starP(c, .1)); }
+    }, k * 1.15);
+    if (p.w > 0 && g < 1) at(cx, x, y + .55, 0, c => { for (let j = 0; j < p.w; j++) fill(c, '#74d3e6', c => ell(c, (j - (p.w - 1) / 2) * .22, 0, .05, .07)); }, k);
+  });
+  const tx = potXY(e.focus || 0)[0] + .95, lx = e.lx += (clamp(tx, -4, 4) - e.lx) * .06, wat = T - e.watT < 1.3;
+  at(cx, lx, 0, 0, c => mochi(c, me({ r: .5, look: [-1, 0], arm: wat ? 1 : .3, eye: 'happy', mouth: wat ? 'open' : 'smile', hat: '#79c267' })), 1); 
+  if (wat) { at(cx, lx - .45, .75, -.3, c => { fill(c, '#5b9bd5', c => rr(c, -.18, -.12, .36, .26, .06)); line(c, '#5b9bd5', .06, c => { c.moveTo(-.18, -.02); c.lineTo(-.4, -.18); }); }); for (let j = 0; j < 5; j++) at(cx, lx - .85 - j * .03, .75 - ((T * 2 + j * .2) % 1) * .7, 0, c => fill(c, '#74d3e6', c => ell(c, 0, 0, .04, .06))); }
+};
