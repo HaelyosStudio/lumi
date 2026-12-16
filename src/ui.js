@@ -356,7 +356,7 @@ addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if 
 addEventListener('keyup', e => { const k = KM[e.key]; if (k) { delete keys[k]; const b = $(`#pads [data-k=${k}]`); if (b) b.classList.remove('dn'); } });
 addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
 cv.addEventListener('pointerdown', e => {
-  if (mode === 'train' && phase === 'land') { landPick(e.clientX, e.clientY); return; }
+  if (mode === 'train' && phase === 'land') { landDown(e); return; }
   Object.assign(ptr, { x: e.clientX, y: e.clientY, d: true, seen: T }); if (mode === 'train' && phase === 'rec' && cur === 'jump') { const b = $('#pads [data-k=a]'); keys.a = 1; held.set(e.pointerId, b); b.classList.add('dn'); return; }
   if (mode !== 'home') return; const p = home.b.getPosition(); if (tool !== 'wash' && Math.hypot(e.clientX - X(p.x), e.clientY - Y(p.y)) < S * .95) { home.drag = true; home.sv += 2; G.joy = Math.min(100, G.joy + .6); feel('happy', 'smile', 1); burst('heart', X(p.x), Y(p.y) - S * .6, 2); chirp(.9 + Math.random() * .3); }
 });

@@ -18,7 +18,7 @@ const TACT = { att: ['Attaque', 1.3, 1.2], eq: ['Équilibré', 1, 1], def: ['Dé
 const rpDay = () => new Date().toISOString().slice(0, 10);
 const fmtDur = ms => { const s = Math.max(0, Math.ceil(ms / 1e3)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${String(m).padStart(2, '0')}` : m ? `${m} min ${String(s % 60).padStart(2, '0')} s` : `${s} s`; };
 
-function rpInit() { G.ms = G.ms || {}; G.wl = G.wl || { baton: 0 }; G.dd = G.dd || {}; G.pot = G.pot || { n: 2, p: [null, null] }; G.pot.f = G.pot.f || []; G.pot.seeds = G.pot.seeds || {}; G.ct = G.ct || { d: '', l: [] }; G.js = G.js || 0; G.land = G.land || { own: ['3,3', '4,3', '5,3', '3,4', '4,4', '5,4', '3,5', '4,5', '5,5'], st: 0, b: null }; G.dojo = G.dojo || null; G.arena = G.arena || 0; G.wpn = G.wpn || 'baton'; G.tac = G.tac || 'eq'; }
+function rpInit() { G.ms = G.ms || {}; G.wl = G.wl || { baton: 0 }; G.dd = G.dd || {}; G.pot = G.pot || { n: 2, p: [null, null] }; G.pot.f = G.pot.f || []; G.pot.seeds = G.pot.seeds || {}; G.ct = G.ct || { d: '', l: [] }; G.js = G.js || 0; G.land = G.land || { own: ['3,3', '4,3', '5,3', '3,4', '4,4', '5,4', '3,5', '4,5', '5,5'], st: 0, b: null }; if (!G.land.v) { G.land.own = G.land.own.map(s => { const [i, j] = s.split(',').map(Number); return (i + 3) + ',' + (j + 3); }); G.land.v = 2; } G.dojo = G.dojo || null; G.arena = G.arena || 0; G.wpn = G.wpn || 'baton'; G.tac = G.tac || 'eq'; }
 function rpLegacy(d) { // anciennes parties : maîtrise estimée d'après les étoiles déjà gagnées
   if (d.ms) return; G.ms = {}; for (const id of IDS) { const s = SK[id].st.filter(v => best(id) >= v).length; if (s) G.ms[id] = xpAt(STAR_LV[s]); }
 }
