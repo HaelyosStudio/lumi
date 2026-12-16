@@ -90,3 +90,12 @@ div.sk{background:var(--wash);border-radius:20px;overflow:hidden}
 .chat{display:grid;gap:6px;max-height:42vh;overflow:auto;margin:8px 0}.chat p{margin:0;padding:8px 12px;border-radius:16px;max-width:86%;line-height:1.35}.chat .l{background:#fff6e4;justify-self:start}.chat .u{background:var(--jaune);justify-self:end}
 .chatrow{display:flex;gap:8px}.chatrow input{flex:1;min-width:0}.duel button small{opacity:.6}.row.duel{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .chatrow input{padding:10px 14px;border-radius:16px;border:2px solid #e6d6bd;font:inherit;background:#fff;color:var(--ink)}
+
+#chatbar{position:fixed;left:50%;transform:translateX(-50%);bottom:104px;width:min(460px,calc(100% - 24px));display:flex;gap:8px;align-items:center;background:var(--paper);padding:8px;border-radius:28px;z-index:3;box-shadow:0 6px 20px rgba(48,32,62,.25)}
+#chatbar input{flex:1;min-width:0;padding:10px 14px;border-radius:20px;border:2px solid #e6d6bd;font:inherit;background:#fff;color:var(--ink)}#chatbar .go{min-height:44px;padding:0 16px}
+#chathist{position:fixed;left:50%;transform:translateX(-50%);bottom:170px;width:min(460px,calc(100% - 24px));max-height:38vh;overflow:auto;background:var(--paper);border-radius:22px;padding:10px;z-index:3;display:grid;gap:6px;box-shadow:0 6px 20px rgba(48,32,62,.25)}
+#chathist p{margin:0;padding:8px 12px;border-radius:16px;max-width:86%;line-height:1.35}#chathist .l{background:#fff6e4;justify-self:start}#chathist .u{background:var(--jaune);justify-self:end}
+#chatecho{position:fixed;right:18px;bottom:166px;max-width:min(300px,70%);background:var(--jaune);padding:8px 14px;border-radius:18px 18px 4px 18px;z-index:3;font-weight:600}
+#chathist[hidden],#chatecho[hidden],#chatbar[hidden]{display:none}
+.seeds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.seeds button small{display:block;font-size:11px;opacity:.7}
+.tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-top:6px}.tiers button{padding:6px 2px;font-size:12px;line-height:1.1}.tiers small{display:block;font-size:10px;opacity:.7}

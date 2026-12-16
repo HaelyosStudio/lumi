@@ -30,7 +30,7 @@ Object.assign(SK, {
   mail: { n: 'Courrier', u: ' lettres', st: [1, 2.5, 4], need: 10, but: 'Lancer chaque lettre dans la boîte, malgré le vent.', show: 'Maintiens Doux ou Fort et Haut avant le lancer : il part tout seul.', pads: [['l', 'Doux', '←', 'g'], ['r', 'Fort', '→', 'd'], ['a', 'Haut', 'Espace', 'haut']], act: k => [(k.r ? 1 : 0) - (k.l ? 1 : 0), k.a ? 1 : -.3] },
   fire: { n: 'Pompier', u: ' flammes', st: [1, 2, 3], need: 11, but: 'Éteindre les flammes avec la lance, sans vider le réservoir.', show: 'Monte ou baisse la lance, appuie sur Eau pour arroser.', pads: [['l', 'Bas', '←', 'g'], ['r', 'Haut', '→', 'd'], ['a', 'Eau', 'Espace', 'bas']], act: k => [(k.r ? 1 : 0) - (k.l ? 1 : 0), k.a ? 1 : -1] }
 });
-Object.assign(SK.jump, { need: 1 }); Object.assign(SK.field, { need: 3 }); Object.assign(SK.house, { need: 5 }); Object.assign(SK.car, { need: 7 });
+Object.assign(SK.jump, { need: 1 }); Object.assign(SK.field, { need: 3 }); Object.assign(SK.house, { need: 1 }); Object.assign(SK.car, { need: 7 });
 const IDS = Object.keys(ENVS).filter(id => SK[id]); Object.assign(SK, wSk(), SK_EXTRA); const fmt = v => (Math.round(v * 10) / 10).toLocaleString('fr-FR');
 let G = { name: 'Lumi', col: 'peche', born: 0, food: 70, clean: 80, joy: 75, energy: 100, fruits: 6, coins: 15, inv: {}, known: {}, jobs: {}, season: 'auto', sk: {}, seen: {}, recent: [], mute: false, last: Date.now(), crop: 0 };
 rpInit();
@@ -147,7 +147,7 @@ function drawHome() {
 function need(k, v, icon, c, lab) { return `<div class="need ${v < 20 ? 'low' : ''}" style="--v:${Math.round(v)};--c:${v < 20 ? '#ff7d6b' : c}" role="img" aria-label="${lab} : ${Math.round(v)} %" title="${lab}"><i>${ic(icon)}</i></div>`; }
 let topSig = '';
 function top() {
-  side(); if (mode === 'home' && G.loc === undefined && !locAsked && $('#sheet').hidden) { locAsked = 1; setTimeout(() => { if (mode === 'home' && $('#sheet').hidden) locSheet(); }, 900); }
+  side(); chatVis(); if (mode === 'home' && G.loc === undefined && !locAsked && $('#sheet').hidden) { locAsked = 1; setTimeout(() => { if (mode === 'home' && $('#sheet').hidden) locSheet(); }, 900); }
   if (mode === 'egg') { $('#top').innerHTML = ''; return; } let s;
   if (mode === 'home' || mode === 'sleep') s = `<div class="who"><b>${esc(G.name)}</b><span>${AGE[stage()]} · ${REAL.on ? Math.round(REAL.temp) + '° ' + esc(G.loc.city || '') : SEA_N[season()]}</span></div><div class="needs">${need('food', G.food, 'fruit', '#ff9f5a', 'Faim')}${need('clean', G.clean, 'eau', '#5bbfd6', 'Propreté')}${need('joy', G.joy, 'coeur', '#ff85a1', 'Joie')}${need('energy', G.energy, 'eclair', '#f5c02f', 'Énergie')}</div><button class="round" data-a="menu" aria-label="Réglages">${ic('menu')}</button>`;
   else s = `<button class="round" data-a="back" aria-label="Retour">${ic('retour')}</button><div class="who"><b>${phase === 'work' ? JOBS[cur].n : SK[cur].n}</b><span>${phase === 'work' ? '' : starHtml(stars(cur))} <span id="score"></span></span></div><div class="needs">${need('energy', G.energy, 'eclair', '#f5c02f', 'Énergie')}</div>`;
@@ -167,8 +167,8 @@ function locSheet(msg = '') {
 const setLoc = (lat, lon, city) => { G.loc = { lat: +lat.toFixed(2), lon: +lon.toFixed(2), city }; save(); refreshWeather(true).then(() => { if (REAL.ok) { $('#sheet').hidden = true; toast(`Météo : ${Math.round(REAL.temp)}° — ${city || 'ta position'}`, 3200); } else { const m = $('#locmsg'); if (m) m.textContent = 'Impossible de joindre la météo pour l’instant. Saisons utilisées.'; } }); };
 let sideSig = '';
 function side() {
-  const el = $('#side'), show = mode === 'home'; el.hidden = !show; if (!show) return; const sg = G.coins + ':' + potRipe() + (dojoDone() ? 'd' : ''); if (sg === sideSig) return; sideSig = sg;
-  el.innerHTML = `<button class="pill" data-a="shop" aria-label="Boutique, ${G.coins} pièces">${ic('piece')}<b>${G.coins}</b></button><button class="pill" data-a="job">${ic('mallette')}Travail</button><button class="pill" data-a="pot">${ic('pousse')}Potager${potRipe() ? ' (' + potRipe() + ')' : ''}</button><button class="pill" data-a="dojo">${ic('balle')}Dojo${dojoDone() ? ' !' : ''}</button><button class="pill" data-r="chat">${ic('coeur')}Discuter</button><button class="pill" data-a="mast">${ic('coeur')}Maîtrises</button>`;
+  const el = $('#side'), show = mode === 'home'; el.hidden = !show; if (!show) return; const sg = G.coins + ':' + potWant() + (dojoDone() ? 'd' : ''); if (sg === sideSig) return; sideSig = sg;
+  el.innerHTML = `<button class="pill" data-a="shop" aria-label="Boutique, ${G.coins} pièces">${ic('piece')}<b>${G.coins}</b></button><button class="pill" data-a="job">${ic('mallette')}Travail</button><button class="pill" data-a="pot">${ic('pousse')}Potager${potWant() ? ' (!)' : ''}</button><button class="pill" data-a="dojo">${ic('balle')}Dojo${dojoDone() ? ' !' : ''}</button><button class="pill" data-r="chat">${ic('coeur')}Discuter</button><button class="pill" data-r="land">${ic('balle')}Terrain</button><button class="pill" data-a="mast">${ic('coeur')}Maîtrises</button>`;
 }
 function dropFood(id) {
   if (home.foods.length > 4) { toast('Laisse-lui finir ce qu’il y a par terre.'); return; }
@@ -187,21 +187,7 @@ function foodSheet(tab = 'pantry') {
   const c = $('#sheet .card'); c.dataset.tab = tab; c.scrollTop = sc; icons();
 }
 function buy(k) { const F = FOODS[k]; if (G.coins < F.p) return; G.coins -= F.p; G.inv[k] = (G.inv[k] || 0) + 1; snd(880, .07, 'square', .04, 1320); dock(); top(); foodSheet('shop'); }
-function jobSheet() {
-  const js = IDS.filter(id => JOBS[id] && open(id));
-  sheet(`<div class="head"><h2>Travailler</h2><span class="coin">${ic('piece')}<b>${G.coins}</b></span><button class="round" data-a="close" aria-label="Fermer">${ic('croix')}</button></div>` + (js.length ? `<p class="mut">Choisis un métier. ${esc(G.name)} est stagiaire tant qu’il apprend, puis son grade — et son salaire — montent avec l’entraînement et les services effectués. Il continue d’apprendre sur le tas.</p><div class="grid">${js.map(id => { const l = brain(id).hist.at(-1) || best(id), r = rank(id); return `<button class="sk" data-w="${id}"><canvas data-id="${id}"></canvas><div><b>${JOBS[id].n}</b><span>${RANKS[r][0]} · ${G.jobs[id] || 0} services</span><span>≈ ${Math.max(0, pay(id, l))} pièces · −${JOBS[id].e} énergie</span><span class="mut">${nextRank(id)}</span></div></button>`; }).join('')}</div>` : `<p>Apprends d’abord une activité : ${esc(G.name)} pourra s’en servir pour gagner des pièces.</p>`)); thumbs();
-}
-function startWork(id) {
-  if (G.energy < JOBS[id].e) { toast(`${G.name} est trop fatigué pour travailler.`); return; } if (G.food < 15) { toast(`${G.name} a trop faim pour travailler.`); return; }
-  cur = id; $('#sheet').hidden = true; go('train'); phase = 'work'; waitT = 0; genDone = 0; ev2 = null; $('#panel').hidden = true; mk(brain(id).m.slice()); topSig = ''; top();
-}
 function bgLearn(ms) { const l = brain(cur); if (genDone === 0) { if (l.work(ms, ctxOf(cur))) { genDone = 1; ev2 = new Evaluator(ENVS[cur], l.m.slice(), ctxOf(cur)); } } else if (genDone === 1 && ev2.work(ms)) { reward(cur, ev2.res); genDone = 0; ev2 = null; } }
-function finishWork() {
-  const a = rank(cur), p = pay(cur, env.score), l = brain(cur); l.pop = l.env = null; genDone = 0; ev2 = null; G.jobs[cur] = (G.jobs[cur] || 0) + 1; addXp(cur, 12); const b = rank(cur);
-  phase = ''; G.coins += p; G.energy = Math.max(0, G.energy - JOBS[cur].e); G.food = Math.max(0, G.food - 6); G.clean = Math.max(0, G.clean - 4); G.joy = clamp(G.joy + (p > 0 ? 2 : -3), 0, 100); const id = cur; go('home');
-  if (p) { chirp(1.2); burst('conf', W / 2, H * .4, 26); toast(`${JOBS[id].n} (${RANKS[b][0]}) : +${p} pièces`, 3400); } else toast('Rien gagné cette fois. Entraîne-le encore !');
-  if (b > a) setTimeout(() => { fan(); toast(`Promotion ! ${RANKS[b][0]} — ${JOBS[id].n}`, 4200); }, 1800);
-}
 function dock() {
   const d = $('#dock'); d.hidden = !(mode === 'home' || mode === 'sleep'); if (d.hidden) return;
   d.innerHTML = mode === 'sleep' ? `<button class="sun" style="background:var(--jaune);min-height:52px;font-size:16px;font-weight:800" data-a="wake">Réveiller ${esc(G.name)}</button>` :
@@ -239,7 +225,7 @@ function curve() {
   const x = i => 5 + i * (w - 12) / Math.max(12, q.length - 1); k.beginPath(); q.forEach((v, i) => k.lineTo(x(i), y(v))); k.strokeStyle = '#ff7d6b'; k.lineWidth = 3; k.lineJoin = k.lineCap = 'round'; k.stroke(); k.fillStyle = '#ff7d6b'; k.beginPath(); k.arc(x(q.length - 1), y(q.at(-1)), 4.5, 0, TAU); k.fill();
 }
 function panel() {
-  if (phase === 'pot') { $('#panel').innerHTML = potHtml(); return; } if (phase === 'duel') { $('#panel').innerHTML = duelHtml(); return; } if (phase === 'dojo') { $('#panel').innerHTML = dojoHtml(); return; }
+  if (phase === 'pot') { $('#panel').innerHTML = potHtml(); return; } if (phase === 'land') { $('#panel').innerHTML = landHtml(); return; } if (phase === 'duel') { $('#panel').innerHTML = duelHtml(); return; } if (phase === 'dojo') { $('#panel').innerHTML = dojoHtml(); return; }
   const p = $('#panel'), k = SK[cur], car = !!ENVS[cur].design, n = esc(G.name); let h = `<div class="tabs"><button data-a="solo" class="${['solo', 'tired', 'hungry'].includes(phase) ? 'on' : ''}">Elle apprend seule</button><button data-a="demo" class="${['solo', 'tired', 'hungry'].includes(phase) ? '' : 'on'}">${car ? 'Je construis' : 'Je lui montre'}</button></div>`;
   if (phase === 'solo') h += `<div class="stat" id="st"></div><canvas class="curve" role="img" aria-label="Courbe de progrès"></canvas><div class="row"><button class="leaf" id="good" data-a="good">Bravo !</button><button id="bad" data-a="bad">Pas ça</button><button data-a="speed" style="flex:0 0 76px" aria-label="Vitesse">×${speed}</button></div><p class="mut" id="hint" style="margin:8px 0 0">${car ? `À chaque essai, ${n} imagine 16 ${cur === 'car' ? 'voitures et garde les idées qui roulent le plus loin' : 'ponts et garde ceux qui tiennent avec le moins de matériaux'}.` : `${k.but} À chaque essai, ${n} imagine 16 variantes et garde ce qui marche.`}</p>`;
   if (phase === 'tired') h += `<p><b>${n} est épuisée.</b> En dormant, elle reprend des forces et s’entraîne en rêve.</p><div class="row"><button class="go" data-a="sleep">La coucher</button></div>`;
@@ -259,7 +245,7 @@ function rec() {
   $('#pads').innerHTML = three ? `<div>${p.slice(0, -1).map(b).join('')}</div><div>${b(p.at(-1))}</div>` : p.map(q => `<div>${b(q)}</div>`).join(''); $('#pads').hidden = false; toast(SK[cur].show, 2600);
 }
 function skillFrame(dt, ms) {
-  if (phase === 'pot') return; const l = phase === 'duel' ? null : brain(cur);
+  if (phase === 'pot' || phase === 'land') return; const l = phase === 'duel' ? null : brain(cur);
   if (phase === 'count') { waitT -= dt; if (waitT <= 0) { phase = 'rec'; act = o => { const a = SK[cur].act(keys); demo.push([o, a]); if (demo.length > 4000) demo.shift(); return a; }; } return; }
   if (phase === 'solo' || phase === 'rec' || phase === 'shop' || phase === 'shoptest' || phase === 'work' || phase === 'duel' || phase === 'dojo') {
     acc += dt * (phase === 'solo' ? speed : phase === 'work' ? 2.2 : 1); const t0 = now(); while (acc > DT) { acc -= DT; if (!env.done && act) env.step(act); if (now() - t0 > 12) { acc = 0; break; } }
@@ -288,7 +274,7 @@ function brainView() { // petit schéma du réseau, en direct
 function drawTrain() {
   const pn = $('#panel'), r = pn.getBoundingClientRect(), pd = !$('#pads').hidden, side = !pn.hidden && W >= H;
   const box = { x: 0, y: 66, w: side ? r.left : W, h: 0 }; box.h = (pn.hidden ? (pd ? H - (W > H ? 30 : 118) : H) : side ? H - 20 : r.top + 8) - box.y;
-  paint(cur, env, box); brainView(); const s = $('#score'); if (s) { const t = fmt(env.score) + unit(cur, env.score) + (phase === 'work' ? ' → +' + pay(cur, env.score) + ' pièces' : ''); if (s.textContent !== t) s.textContent = t; }
+  paint(cur, env, box); brainView(); const s = $('#score'); if (s) { const t = fmt(env.score) + unit(cur, env.score) + (phase === 'work' ? workLabel() : ''); if (s.textContent !== t) s.textContent = t; }
   if (phase === 'imit') { const t = T * 2; cx.save(); cx.globalAlpha = .9; for (let i = 0; i < 3; i++) fill(cx, '#fffaf0', c => ell(c, box.w / 2 + (i - 1) * 26, box.y + box.h * .3 + Math.sin(t * 2 - i) * 7, 9, 9)); cx.restore(); }
 }
 
@@ -341,7 +327,7 @@ const ACT = {
   city: async () => { const v = $('#city').value.trim(), m = $('#locmsg'); if (!v) return; m.textContent = 'Recherche…'; try { const j = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(v)}&count=1&language=fr&format=json`), r = j.results && j.results[0]; if (!r) { m.textContent = 'Ville introuvable.'; return; } setLoc(r.latitude, r.longitude, r.name); } catch (e) { m.textContent = 'Recherche impossible pour l’instant.'; } },
   noloc: () => { G.loc = false; REAL.on = REAL.ok = false; topSig = ''; $('#sheet').hidden = true; save(); top(); }, shop: () => foodSheet('shop'), job: jobSheet, pot: startPot, dojo: () => dojoSheet(), mast: masterySheet, tabp: () => foodSheet('pantry'), tabs: () => foodSheet('shop'),
   season: () => { G.season = SEA_ORDER[(SEA_ORDER.indexOf(G.season) + 1) % 5]; REAL.on = REAL.ok && G.season === 'auto'; wx.kind = REAL.on ? REAL.kind : 'clair'; wx.t = 0; wp = []; menuSheet(); save(); }, ask: () => menuSheet(1), close: () => { $('#sheet').hidden = true; }, mute: () => { G.mute = !G.mute; menuSheet(); save(); },
-  reset: () => { try { localStorage.removeItem(KEY); } catch (e) { } for (const k in L) delete L[k]; G = { ...G, born: 0, food: 70, clean: 80, joy: 75, energy: 100, fruits: 6, coins: 15, inv: {}, known: {}, jobs: {}, sk: {}, seen: {}, recent: [], ms: undefined, chat: [], pname: undefined, wl: undefined, dd: undefined, pot: undefined, dojo: null, arena: 0 }; rpInit(); mode = 'egg'; top(); dock(); eggSheet(); },
+  reset: () => { try { localStorage.removeItem(KEY); } catch (e) { } for (const k in L) delete L[k]; G = { ...G, born: 0, food: 70, clean: 80, joy: 75, energy: 100, fruits: 6, coins: 15, inv: {}, known: {}, jobs: {}, sk: {}, seen: {}, recent: [], ms: undefined, chat: [], pname: undefined, wl: undefined, dd: undefined, pot: undefined, land: undefined, ct: undefined, js: 0, dojo: null, arena: 0 }; rpInit(); mode = 'egg'; top(); dock(); eggSheet(); },
   hatch: () => { if (crack) return; G.name = ($('#nm').value.trim() || 'Lumi').slice(0, 12); crack = 1; chirp(.7); $('#sheet').hidden = true; setTimeout(() => { crack = 0; G.born = Date.now(); IDS.filter(open).forEach(i => G.seen[i] = 1); mkHome(); go('home'); home.b.setPosition(V(0, .8)); home.b.setLinearVelocity(V(0, 6)); feel('happy', 'open', 2.5); burst('conf', W / 2, GY - 80, 36); fan(); setTimeout(() => toast(`${G.name} ne sait encore rien faire. Appuie sur Apprendre !`, 4500), 1400); }, calm ? 100 : 1100); },
   feed: () => foodSheet('pantry'),
   wash: () => { tool = tool === 'wash' ? null : 'wash'; if (tool) toast('Frotte-la avec l’éponge.'); dock(); },
@@ -370,6 +356,7 @@ addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; if 
 addEventListener('keyup', e => { const k = KM[e.key]; if (k) { delete keys[k]; const b = $(`#pads [data-k=${k}]`); if (b) b.classList.remove('dn'); } });
 addEventListener('blur', () => { for (const k in keys) delete keys[k]; });
 cv.addEventListener('pointerdown', e => {
+  if (mode === 'train' && phase === 'land') { landPick(e.clientX, e.clientY); return; }
   Object.assign(ptr, { x: e.clientX, y: e.clientY, d: true, seen: T }); if (mode === 'train' && phase === 'rec' && cur === 'jump') { const b = $('#pads [data-k=a]'); keys.a = 1; held.set(e.pointerId, b); b.classList.add('dn'); return; }
   if (mode !== 'home') return; const p = home.b.getPosition(); if (tool !== 'wash' && Math.hypot(e.clientX - X(p.x), e.clientY - Y(p.y)) < S * .95) { home.drag = true; home.sv += 2; G.joy = Math.min(100, G.joy + .6); feel('happy', 'smile', 1); burst('heart', X(p.x), Y(p.y) - S * .6, 2); chirp(.9 + Math.random() * .3); }
 });
@@ -391,6 +378,6 @@ function frame(t) {
   drawParts(dt);
 }
 addEventListener('pagehide', () => G.born && save()); document.addEventListener('visibilitychange', () => { if (document.hidden && G.born) save(); });
-resize(); if (load()) { mkHome(); go('home'); refreshWeather(true); potNotice(); } else { top(); dock(); eggSheet(); }
+resize(); if (load()) { mkHome(); go('home'); refreshWeather(true); potNotice(); landNotice(); } else { top(); dock(); eggSheet(); }
 setInterval(() => refreshWeather(), 6e4); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshWeather(); });
 requestAnimationFrame(frame);

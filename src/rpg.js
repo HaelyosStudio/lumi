@@ -18,7 +18,7 @@ const TACT = { att: ['Attaque', 1.3, 1.2], eq: ['Équilibré', 1, 1], def: ['Dé
 const rpDay = () => new Date().toISOString().slice(0, 10);
 const fmtDur = ms => { const s = Math.max(0, Math.ceil(ms / 1e3)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${String(m).padStart(2, '0')}` : m ? `${m} min ${String(s % 60).padStart(2, '0')} s` : `${s} s`; };
 
-function rpInit() { G.ms = G.ms || {}; G.wl = G.wl || { baton: 0 }; G.dd = G.dd || {}; G.pot = G.pot || { n: 2, p: [null, null] }; G.dojo = G.dojo || null; G.arena = G.arena || 0; G.wpn = G.wpn || 'baton'; G.tac = G.tac || 'eq'; }
+function rpInit() { G.ms = G.ms || {}; G.wl = G.wl || { baton: 0 }; G.dd = G.dd || {}; G.pot = G.pot || { n: 2, p: [null, null] }; G.pot.f = G.pot.f || []; G.pot.seeds = G.pot.seeds || {}; G.ct = G.ct || { d: '', l: [] }; G.js = G.js || 0; G.land = G.land || { own: ['3,3', '4,3', '5,3', '3,4', '4,4', '5,4', '3,5', '4,5', '5,5'], st: 0, b: null }; G.dojo = G.dojo || null; G.arena = G.arena || 0; G.wpn = G.wpn || 'baton'; G.tac = G.tac || 'eq'; }
 function rpLegacy(d) { // anciennes parties : maîtrise estimée d'après les étoiles déjà gagnées
   if (d.ms) return; G.ms = {}; for (const id of IDS) { const s = SK[id].st.filter(v => best(id) >= v).length; if (s) G.ms[id] = xpAt(STAR_LV[s]); }
 }
@@ -39,27 +39,39 @@ function masterySheet() {
 }
 
 /* ---- Potager : une vraie scène, en temps réel (continue hors ligne) ---- */
-const potDur = (c, w) => CROPS[c].t * 6e4 * (1 - Math.min(.3, lvl('pot') * .003)) * (1 - .08 * w);
-const potLeft = p => p.t0 + potDur(p.c, p.w) - Date.now(), potRipe = () => G.pot ? G.pot.p.filter(p => p && potLeft(p) <= 0).length : 0;
+const potCare = () => Math.min(1, .5 + lvl('pot') / 200), potDur = c => CROPS[c].t * 6e4 * (1 - Math.min(.3, lvl('pot') * .003)) * (1 - .24 * potCare());
+const potLeft = p => p.t0 + potDur(p.c) - Date.now(), potRipe = () => G.pot ? G.pot.p.filter(p => p && potLeft(p) <= 0).length : 0;
 const potXY = i => [-3.6 + (i % 4) * 2.4, i < 4 ? 0 : 1.7];
-let potSel = null;
-const wSk = () => Object.fromEntries(Object.entries(WEAP).map(([k, W]) => ['w_' + k, { n: W.n, u: ' pts', st: [6, 12, 20], need: 0, but: 'Toucher le mannequin, éviter ses ripostes.', show: 'Avance et recule pour rester à bonne distance, frappe quand il est à portée. Il riposte après être devenu rouge !', pads: [['l', 'Reculer', '←', 'g'], ['r', 'Avancer', '→', 'd'], ['a', 'Frapper', 'Espace', 'haut']], act: q => [(q.r ? 1 : 0) - (q.l ? 1 : 0), q.a ? 1 : -1] }]));
-const SK_EXTRA = { pot: { n: 'Potager', u: '', st: [1, 2, 3], need: 99 }, duel: { n: 'Combat', u: '', st: [1, 2, 3], need: 99 }, dojo: { n: 'Dojo', u: '', st: [1, 2, 3], need: 99 } };
-function startScene(id, ph) { cur = id; $('#sheet').hidden = true; $('#toast').innerHTML = ''; go('train'); phase = ph; waitT = 0; ev2 = im = cmp = null; $('#pads').hidden = true; topSig = ''; }
-function startPot() { potSel = null; startScene('pot', 'pot'); env = { score: 0, t: 0, lx: 0, watT: -9, focus: 0, events: [] }; act = null; panel(); top(); }
-function potHtml() {
-  const P = G.pot, lv = lvl('pot'), n = P.n;
-  const cells = P.p.map((p, i) => { if (!p) return `<div class="plot"><b>${i + 1}. Libre</b><button data-r="sow:${i}">Planter</button></div>`; const c = CROPS[p.c], left = potLeft(p), ripe = left <= 0;
-    return `<div class="plot ${ripe ? 'ripe' : ''}"><b>${i + 1}. ${c.e} ${c.n}</b><div class="xp"><i data-pt="${i}" style="width:${Math.min(100, (1 - left / potDur(p.c, p.w)) * 100)}%"></i></div>` + (ripe ? `<button class="sun" data-r="har:${i}">Récolter</button>` : `<span data-pl="${i}">${fmtDur(left)}</span><button data-r="wat:${i}" ${p.w >= 3 ? 'disabled' : ''}>Arroser ${p.w}/3</button>`) + '</div>'; }).join('');
-  return `<div class="head"><b>Niveau ${lv} · ${TIT[Math.floor(lv / 10)]}</b><span class="coin">${ic('piece')}<b>${G.coins}</b></span></div>${lvBar('pot')}<div class="plots sm" id="pot">${cells}</div>${n < 8 ? `<button class="buy ${G.coins >= 30 * 2 ** (n - 1) ? 'sun' : ''}" data-r="parcel" ${G.coins >= 30 * 2 ** (n - 1) ? '' : 'disabled'}>Nouvelle parcelle · ${30 * 2 ** (n - 1)} ${ic('piece')}</button>` : ''}`;
+const potFree = () => { let n = 0; for (let i = 0; i < G.pot.n; i++) if (!G.pot.p[i]) n++; return n; }, potStock = () => Object.values(G.pot.seeds).reduce((a, b) => a + b, 0);
+const potWant = () => potFree() > potStock() && G.born > 0;
+function potWishes() { // ce que Lumi a envie de planter aujourd'hui
+  const lv = lvl('pot'), d = rpDay(), hungry = G.food < 45;
+  return Object.entries(CROPS).filter(([, c]) => lv >= c.lv).map(([k, c]) => [k, c, hash(k.length * 17 + d.charCodeAt(9) * 3.1 + d.charCodeAt(8) * 7 + k.charCodeAt(0)) + (hungry ? c.fr / 40 : 0) - (c.seed > G.coins ? .6 : 0)]).sort((a, b) => b[2] - a[2]).slice(0, 3);
 }
-function potPick() {
-  const lv = lvl('pot');
-  sheet(`<div class="head"><h2>Quelle graine ?</h2><button class="round" data-r="nosel" aria-label="Fermer">${ic('croix')}</button></div><div class="grid">${Object.entries(CROPS).map(([k, c]) => { const ok = lv >= c.lv && G.coins >= c.seed; return `<button class="sk" data-r="put:${k}" ${ok ? '' : 'disabled'}><div><b>${c.e} ${c.n}</b><span>${lv < c.lv ? 'Niveau ' + c.lv : `${c.seed} pièces · ${fmtDur(c.t * 6e4 * (1 - Math.min(.3, lv * .003)))} · +${c.sell}`}</span></div></button>`; }).join('')}</div>`);
+function potSim(now = Date.now()) { // Lumi plante, arrose, récolte : même quand le jeu est fermé
+  const P = G.pot; let n = 0, co = 0, fr = 0, last = null; P.p.length = Math.max(P.p.length, P.n);
+  for (let i = 0; i < P.n; i++) for (let g = 0; g < 60; g++) {
+    if (!P.p[i]) { const k = Object.keys(P.seeds).find(k => P.seeds[k] > 0); if (!k) break; P.seeds[k]--; P.p[i] = { c: k, t0: g ? P.f[i] : now }; }
+    const p = P.p[i], end = p.t0 + potDur(p.c); if (end > now) break;
+    const c = CROPS[p.c], y = 1 + lvl('pot') * .02; co += Math.round(c.sell * y); fr += Math.round(c.fr * y); n++; last = [i, p.c]; addXp('pot', Math.round(c.sell * .8) + 5); P.p[i] = null; P.f[i] = end;
+  }
+  P.sim = now; if (n) { G.coins += co; G.fruits += fr; if (env && phase === 'pot' && last) { env.focus = last[0]; env.watT = T; const [x, y] = potXY(last[0]); burst('conf', X(x), Y(y + .8), 14); chirp(1.2); } toast(`${G.name} a récolté ${n} culture${n > 1 ? 's' : ''} : +${co} pièces, +${fr} fruits`, 3600); dock(); top(); save(); }
+  return n;
+}
+const wSk = () => Object.fromEntries(Object.entries(WEAP).map(([k, W]) => ['w_' + k, { n: W.n, u: ' pts', st: [6, 12, 20], need: 0, but: 'Toucher le mannequin, éviter ses ripostes.', show: 'Avance et recule pour rester à bonne distance, frappe quand il est à portée. Il riposte après être devenu rouge !', pads: [['l', 'Reculer', '←', 'g'], ['r', 'Avancer', '→', 'd'], ['a', 'Frapper', 'Espace', 'haut']], act: q => [(q.r ? 1 : 0) - (q.l ? 1 : 0), q.a ? 1 : -1] }]));
+const SK_EXTRA = { pot: { n: 'Potager', u: '', st: [1, 2, 3], need: 99 }, duel: { n: 'Combat', u: '', st: [1, 2, 3], need: 99 }, land: { n: 'Terrain', u: '', st: [1, 2, 3], need: 99 }, dojo: { n: 'Dojo', u: '', st: [1, 2, 3], need: 99 } };
+function startScene(id, ph) { cur = id; $('#sheet').hidden = true; $('#toast').innerHTML = ''; go('train'); phase = ph; waitT = 0; ev2 = im = cmp = null; $('#pads').hidden = true; topSig = ''; }
+function startPot() { startScene('pot', 'pot'); env = { score: 0, t: 0, lx: 0, watT: -9, focus: 0, nextW: 0, events: [] }; act = null; potSim(); panel(); top(); }
+function potHtml() {
+  const P = G.pot, lv = lvl('pot'), n = P.n, w = potWishes(), st = Object.entries(P.seeds).filter(([, v]) => v > 0);
+  const cells = Array.from({ length: n }, (_, i) => { const p = P.p[i]; if (!p) return `<div class="plot"><b>${i + 1}. Libre</b><span>${potStock() ? 'Lumi va planter' : 'Lumi attend une graine'}</span></div>`; const c = CROPS[p.c], left = potLeft(p);
+    return `<div class="plot"><b>${i + 1}. ${c.e} ${c.n}</b><div class="xp"><i data-pt="${i}" style="width:${Math.min(100, (1 - left / potDur(p.c)) * 100)}%"></i></div><span data-pl="${i}">${fmtDur(left)}</span></div>`; }).join('');
+  const want = potWant() ? `<p><b>${esc(G.name)} voudrait planter :</b></p><div class="row seeds">${w.map(([k, c]) => `<button data-r="seed:${k}" ${G.coins >= c.seed ? '' : 'disabled'}>${c.e} ${c.n}<small>${c.seed} pièces · ${fmtDur(potDur(k))}</small></button>`).join('')}</div>` : `<p class="mut">${esc(G.name)} s’occupe de tout : il plante, arrose et récolte tout seul, même quand tu n’es pas là.</p>`;
+  return `<div class="head"><b>Niveau ${lv} · ${TIT[Math.floor(lv / 10)]}</b><span class="coin">${ic('piece')}<b>${G.coins}</b></span></div>${lvBar('pot')}${want}${st.length ? `<p class="mut">En réserve : ${st.map(([k, v]) => CROPS[k].e + ' ×' + v).join(' ')}</p>` : ''}<div class="plots sm" id="pot">${cells}</div>${n < 8 ? `<button class="buy ${G.coins >= 30 * 2 ** (n - 1) ? 'sun' : ''}" data-r="parcel" ${G.coins >= 30 * 2 ** (n - 1) ? '' : 'disabled'}>Nouvelle parcelle · ${30 * 2 ** (n - 1)} ${ic('piece')}</button>` : ''}`;
 }
 const potBack = () => { if (mode === 'train' && phase === 'pot') panel(); };
-function potTick() { const el = $('#pot'); if (!el || mode !== 'train' || phase !== 'pot') return; G.pot.p.forEach((p, i) => { if (!p) return; const l = potLeft(p); if (l <= 0) { if (!el.children[i].classList.contains('ripe')) panel(); return; } const b = el.querySelector(`[data-pt="${i}"]`), t = el.querySelector(`[data-pl="${i}"]`); if (b) b.style.width = Math.min(100, (1 - l / potDur(p.c, p.w)) * 100) + '%'; if (t) t.textContent = fmtDur(l); }); }
-function potNotice() { const r = potRipe(); if (r) setTimeout(() => toast(`Ton potager a ${r} culture${r > 1 ? 's' : ''} mûre${r > 1 ? 's' : ''} !`, 4200), 1200); }
+function potTick() { if (!G.pot) return; const had = potRipe(); if (had || potStock()) potSim(); const el = $('#pot'); if (!el || mode !== 'train' || phase !== 'pot') return; let ch = false; G.pot.p.forEach((p, i) => { if (!p) return; const l = potLeft(p), b = el.querySelector(`[data-pt="${i}"]`), t = el.querySelector(`[data-pl="${i}"]`); if (b) b.style.width = Math.min(100, (1 - l / potDur(p.c)) * 100) + '%'; if (t) t.textContent = fmtDur(l); }); if (ch) panel(); }
+function potNotice() { if (!G.pot) return; const n = potSim(); if (!n && potWant()) setTimeout(() => toast(`${G.name} aimerait planter quelque chose : choisis une graine au potager.`, 4200), 1500); }
 
 /* ---- Combat (pur : testable) : le joueur donne des ordres pendant que l'adversaire annonce ses coups ---- */
 const TRAIT = ['', 'fast', 'poison', 'shield', 'heavy', 'poison', 'shield', 'heavy', 'fast', 'heavy'], TRN = { fast: 'Rapide', poison: 'Venimeux', shield: 'Bouclier', heavy: 'Coups lourds' };
@@ -136,11 +148,9 @@ function duelEnd() {
   phase = ''; go('home'); dojoTab = 'arena'; sheet(`<div class="head"><h2>${win ? 'Victoire !' : 'Défaite…'}</h2></div><p>${win ? `+${c} pièces. Prochain adversaire : ${foe(Math.min(50, G.arena + 1)).n}.` : 'Entraîne encore ton arme ou change de tactique.'}</p><button class="go" data-r="dojo">Continuer</button>`); top(); save();
 }
 const RPG = {
-  sow: i => { potSel = +i; potPick(); }, nosel: () => { potSel = null; $('#sheet').hidden = true; }, put: k => { const c = CROPS[k], i = potSel; if (i === null || G.coins < c.seed || lvl('pot') < c.lv) return; G.coins -= c.seed; G.pot.p[i] = { c: k, t0: Date.now(), w: 0 }; potSel = null; env.focus = i; env.watT = T; $('#sheet').hidden = true; snd(500, .1, 'sine', .05, 700); potBack(); top(); save(); },
-  wat: i => { const p = G.pot.p[i]; if (!p || p.w >= 3) return; p.w++; env.focus = +i; env.watT = T; addXp('pot', 1); snd(500, .15, 'sine', .04, 800); potBack(); save(); },
-  har: i => { const p = G.pot.p[i]; if (!p || potLeft(p) > 0) return; const c = CROPS[p.c], y = 1 + lvl('pot') * .02, co = Math.round(c.sell * y), fr = Math.round(c.fr * y), [x, yy] = potXY(+i); G.coins += co; G.fruits += fr; G.pot.p[i] = null; env.focus = +i; burst('conf', X(x), Y(yy + .8), 16); addXp('pot', Math.round(c.sell * .8) + 5); toast(`${c.e} ${c.n} : +${co} pièces, +${fr} fruits`, 2800); chirp(1.2); potBack(); dock(); top(); save(); },
+  seed: k => { const c = CROPS[k]; if (!c || G.coins < c.seed || lvl('pot') < c.lv) return; G.coins -= c.seed; G.pot.seeds[k] = (G.pot.seeds[k] || 0) + 1; snd(500, .1, 'sine', .05, 700); potSim(); potBack(); top(); save(); },
   parcel: () => { const c = 30 * 2 ** (G.pot.n - 1); if (G.pot.n >= 8 || G.coins < c) return; G.coins -= c; G.pot.n++; G.pot.p.push(null); potBack(); top(); save(); },
-  o: k => duelOrder(k), send: sendChat, chat: chatSheet,
+  o: k => duelOrder(k), send: sendChat, chat: toggleChat, hist: toggleHist,
   dt: t => { dojoTab = t; dojoSheet(); }, dw: k => { G.wpn = k; dojoSheet(); }, dtac: k => { G.tac = k; dojoSheet(); }, dojo: () => { if (mode === 'train') { phase = ''; go('home'); } dojoSheet(); }, fight: startFight,
   dlearn: k => startSkill('w_' + k), dwatch: () => startDojo(G.dojo.w),
   dbuy: k => { if (G.coins < WEAP[k].p) return; G.coins -= WEAP[k].p; G.wl[k] = 0; chirp(1.1); dojoSheet(); top(); save(); },
@@ -148,9 +158,9 @@ const RPG = {
   dcol: () => { const d = G.dojo; if (!d || !dojoDone()) return; G.dojo = null; addXp(d.w, d.xp); chirp(1.2); burst('conf', W / 2, H * .4, 24); if (mode === 'train') { phase = ''; go('home'); } dojoSheet(); top(); save(); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('button[data-r]'); if (!b) return; const [a, ...r] = b.dataset.r.split(':'); if (RPG[a]) RPG[a](...r); });
-setInterval(() => { potTick(); duelTick(); const d = $('#dj'); if (d && phase === 'dojo' && G.dojo) { const t = dojoDone() ? 'Séance terminée !' : 'Séance : ' + fmtDur(G.dojo.t1 - Date.now()); if (d.textContent !== t) { d.textContent = t; if (dojoDone()) panel(); } } }, 1000);
+setInterval(() => { potTick(); landTick(); duelTick(); const d = $('#dj'); if (d && phase === 'dojo' && G.dojo) { const t = dojoDone() ? 'Séance terminée !' : 'Séance : ' + fmtDur(G.dojo.t1 - Date.now()); if (d.textContent !== t) { d.textContent = t; if (dojoDone()) panel(); } } }, 1000);
 
-addEventListener('keydown', e => { if (phase === 'duel' && mode === 'train' && e.target.tagName !== 'INPUT') { const k = { 1: 'parry', 2: 'dodge', 3: 'tech', 4: 'heal', p: 'parry', e: 'dodge', s: 'tech', h: 'heal' }[e.key]; if (k) duelOrder(k); } if (e.key === 'Enter' && e.target.id === 'chatin') sendChat(); });
+addEventListener('keydown', e => { if (phase === 'duel' && mode === 'train' && e.target.tagName !== 'INPUT') { const k = { 1: 'parry', 2: 'dodge', 3: 'tech', 4: 'heal', p: 'parry', e: 'dodge', s: 'tech', h: 'heal' }[e.key]; if (k) duelOrder(k); } if (e.key === 'Enter' && e.target.id === 'chatin') sendChat(); if (e.key === 'Escape' && chatOpen) { chatOpen = histOpen = false; chatVis(); } });
 setInterval(duelTick, 100);
 
 /* ---- Câlins, bulles de dialogue ---- */
@@ -158,7 +168,7 @@ const pk = a => a[Math.random() * a.length | 0];
 function say(txt, t = 3.4) { if (home) home.say = { txt, until: T + t }; }
 function drawSay() {
   const h = home; if (!h || !h.say || T > h.say.until || mode !== 'home') return; const p = h.b.getPosition(), words = h.say.txt.split(' '), lines = []; let l = '';
-  cx.font = '700 15px Grandstander,sans-serif'; for (const w of words) { if ((l + ' ' + w).length > 24 && l) { lines.push(l); l = w; } else l = l ? l + ' ' + w : w; } lines.push(l);
+  cx.font = '700 15px Grandstander,sans-serif'; for (const w of words) { if ((l + ' ' + w).length > 30 && l) { lines.push(l); l = w; } else l = l ? l + ' ' + w : w; } lines.push(l);
   const w = Math.max(...lines.map(s => cx.measureText(s).width)) + 26, hh = lines.length * 20 + 16, x = clamp(X(p.x), w / 2 + 8, W - w / 2 - 8), y = Y(p.y) - S * 1.1 - hh;
   cx.save(); cx.globalAlpha = clamp((h.say.until - T) * 3, 0, 1); fill(cx, '#fffaf0', c => { rr(c, x - w / 2, y, w, hh, 14); c.moveTo(x - 8, y + hh); c.lineTo(clamp(X(p.x), x - w / 2 + 16, x + w / 2 - 16), y + hh + 12); c.lineTo(x + 8, y + hh); });
   cx.fillStyle = '#4a3a55'; cx.textAlign = 'center'; lines.forEach((s, i) => cx.fillText(s, x, y + 22 + i * 20)); cx.restore();
@@ -205,13 +215,43 @@ function chatReply(raw) {
   const w = t.split(/[^a-z]+/).filter(x => x.length > 4).sort((a, b) => b.length - a.length)[0];
   return w ? pk([`« ${w} »… raconte-m’en plus !`, `Hmm, ${w}. Je ne connais pas bien, mais ça m’intéresse.`, `Tu parles de ${w} ? J’aimerais comprendre.`]) : pk(['Hein ? Dis-moi autrement.', 'Je t’écoute !', 'Hihi, continue.', 'Raconte !']);
 }
-function chatSheet() {
-  G.chat = G.chat || []; if (!G.chat.length) G.chat.push(['l', `Coucou${G.pname ? ' ' + G.pname : ''} ! Écris-moi ce que tu veux.`]);
-  sheet(`<div class="head"><h2>Discuter avec ${esc(G.name)}</h2><button class="round" data-a="close" aria-label="Fermer">${ic('croix')}</button></div><div class="chat" id="chatlog">${G.chat.map(([w, x]) => `<p class="${w}">${esc(x)}</p>`).join('')}</div><div class="row chatrow"><input id="chatin" maxlength="140" placeholder="Écris à ${esc(G.name)}…" autocomplete="off"><button class="go" data-r="send">Envoyer</button></div>`);
-  const l = $('#chatlog'); l.scrollTop = l.scrollHeight;
+let chatOpen = false, histOpen = false;
+function chatVis() {
+  let el = $('#chatbar'); if (!el) { document.body.insertAdjacentHTML('beforeend', `<div id="chathist" hidden></div><div id="chatecho" hidden></div><div id="chatbar" hidden><button class="round" data-r="hist" aria-label="Historique de discussion">${ic('menu')}</button><input id="chatin" maxlength="140" placeholder="Écris à ${esc(G.name)}…" autocomplete="off"><button class="go" data-r="send" aria-label="Envoyer">Envoyer</button></div>`); el = $('#chatbar'); }
+  const on = chatOpen && mode === 'home' && $('#sheet').hidden; el.hidden = !on; $('#chathist').hidden = !(on && histOpen); if (!on) $('#chatecho').hidden = true;
 }
+function histHtml() { return (G.chat || []).map(([w, x]) => `<p class="${w}">${esc(x)}</p>`).join('') || '<p class="l">Aucun message pour l’instant.</p>'; }
+function toggleChat() { chatOpen = !chatOpen; histOpen = false; if (chatOpen && !(G.chat || []).length) { G.chat = [['l', `Coucou${G.pname ? ' ' + G.pname : ''} ! Écris-moi ce que tu veux.`]]; say(G.chat[0][1], 4); } chatVis(); if (chatOpen) setTimeout(() => { const i = $('#chatin'); if (i) i.focus(); }, 50); }
+function toggleHist() { histOpen = !histOpen; const h = $('#chathist'); h.innerHTML = histHtml(); chatVis(); h.scrollTop = h.scrollHeight; }
 function sendChat() {
-  const i = $('#chatin'); if (!i) return; const v = i.value.trim(); if (!v) return; i.value = ''; G.chat = G.chat || []; G.chat.push(['u', v]); const l = $('#chatlog');
-  l.insertAdjacentHTML('beforeend', `<p class="u">${esc(v)}</p><p class="l" id="typ">…</p>`); l.scrollTop = l.scrollHeight;
-  setTimeout(() => { const a = chatReply(v); G.chat.push(['l', a]); G.chat = G.chat.slice(-40); const t = $('#typ'); if (t) { t.id = ''; t.textContent = a; } if (l) l.scrollTop = l.scrollHeight; chirp(1.1); say(a.length > 90 ? a.slice(0, 87) + '…' : a, 4.5); feel('happy', 'open', 1.4); save(); top(); }, 450 + Math.random() * 500);
+  const i = $('#chatin'); if (!i) return; const v = i.value.trim(); if (!v) return; i.value = ''; G.chat = G.chat || []; G.chat.push(['u', v]);
+  const ec = $('#chatecho'); ec.textContent = v; ec.hidden = false; clearTimeout(ec.t); ec.t = setTimeout(() => ec.hidden = true, 3200);
+  setTimeout(() => { const a = chatReply(v); G.chat.push(['l', a]); G.chat = G.chat.slice(-60); chirp(1.1); say(a, 2.5 + a.length * .06); feel('happy', 'open', 1.4); const h = $('#chathist'); if (h && !h.hidden) { h.innerHTML = histHtml(); h.scrollTop = h.scrollHeight; } save(); top(); }, 450 + Math.random() * 500);
 }
+
+/* ---- Métiers : missions à difficulté, séries, contrats du jour ---- */
+const TIERS = [['Facile', 1, 1], ['Normal', 1.8, 1.3], ['Difficile', 3, 1.6]], tierTarget = (id, t) => SK[id].st[t], tierOpen = (id, t) => t === 0 || stars(id) >= t;
+function ctToday() {
+  const d = rpDay(); if (G.ct.d !== d) { const ids = IDS.filter(i => JOBS[i] && open(i)), l = [], s = d.charCodeAt(9) * 13 + d.charCodeAt(8) * 7 + d.charCodeAt(6) * 3;
+    for (let k = 0; k < 6 && l.length < 3 && ids.length; k++) { const id = ids[Math.floor(hash(s + k * 5.3) * ids.length)]; if (l.some(c => c.id === id)) continue; const ok = [0, 1, 2].filter(t => tierOpen(id, t)); l.push({ id, t: ok[Math.floor(hash(s + k * 9.1) * ok.length)], done: 0 }); }
+    G.ct = { d, l }; }
+  return G.ct;
+}
+const ctReward = (id, t) => Math.round(pay(id, tierTarget(id, t)) * TIERS[t][1] * 2) + 10 + 5 * t, workLabel = () => G.wk ? ` / objectif ${fmt(tierTarget(G.wk.id, G.wk.t))} · ${TIERS[G.wk.t][0]}` : '';
+function jobSheet() {
+  const js = IDS.filter(id => JOBS[id] && open(id)), ct = ctToday().l;
+  const tb = id => TIERS.map((T2, t) => `<button data-r="job:${id}:${t}" ${tierOpen(id, t) ? '' : 'disabled'}>${T2[0]}<small>${tierOpen(id, t) ? '≥ ' + fmt(tierTarget(id, t)) : '★'.repeat(t) + ' requis'}</small></button>`).join('');
+  sheet(`<div class="head"><h2>Travailler</h2><span class="coin">${ic('piece')}<b>${G.coins}</b></span><button class="round" data-a="close" aria-label="Fermer">${ic('croix')}</button></div>` + (js.length ? `<p class="mut">Atteins l’objectif pour toucher la paie complète. Chaque réussite d’affilée ajoute 10 % (série actuelle : <b>${G.js}</b>). ${esc(G.name)} progresse sur le tas.</p>${ct.length ? `<h3>Contrats du jour</h3><div class="grid">${ct.map((c, i) => `<button class="sk ${c.done ? 'lock' : ''}" data-r="ct:${i}" ${c.done ? 'disabled' : ''}><div><b>${c.done ? '✓ ' : ''}${JOBS[c.id].n}</b><span>${TIERS[c.t][0]} · objectif ${fmt(tierTarget(c.id, c.t))}</span><span>Prime : +${ctReward(c.id, c.t)} pièces</span></div></button>`).join('')}</div>` : ''}<h3>Métiers</h3><div class="grid">${js.map(id => { const l = brain(id).hist.at(-1) || best(id), r = rank(id); return `<div class="sk"><canvas data-id="${id}"></canvas><div><b>${JOBS[id].n}</b><span>${RANKS[r][0]} · ${G.jobs[id] || 0} services</span><span>≈ ${Math.max(0, pay(id, l))} pièces × difficulté</span><span class="mut">${nextRank(id)}</span><div class="row tiers">${tb(id)}</div></div></div>`; }).join('')}</div>` : `<p>Apprends d’abord une activité : ${esc(G.name)} pourra s’en servir pour gagner des pièces.</p>`)); thumbs();
+}
+function startWork(id, t = 0, ci = -1) {
+  const e = Math.round(JOBS[id].e * TIERS[t][2]); if (G.energy < e) { toast(`${G.name} est trop fatigué pour ce travail.`); return; } if (G.food < 15) { toast(`${G.name} a trop faim pour travailler.`); return; }
+  G.wk = { id, t, ct: ci, e }; cur = id; $('#sheet').hidden = true; go('train'); phase = 'work'; waitT = 0; genDone = 0; ev2 = null; $('#panel').hidden = true; mk(brain(id).m.slice()); topSig = ''; top();
+}
+function finishWork() {
+  const w = G.wk || { id: cur, t: 0, ct: -1, e: JOBS[cur].e }, id = w.id, sc = env.score, tg = tierTarget(id, w.t), ok = sc >= tg, a = rank(id), l = brain(id); l.pop = l.env = null; genDone = 0; ev2 = null; G.jobs[id] = (G.jobs[id] || 0) + 1; const b = rank(id);
+  const base = pay(id, sc); G.js = ok ? G.js + 1 : 0; const sb = ok ? Math.min(.5, .1 * (G.js - 1)) : 0, wage = ok ? Math.round(base * TIERS[w.t][1] * (1 + sb)) : Math.round(base * .35);
+  let bonus = 0; const c = w.ct >= 0 ? G.ct.l[w.ct] : null; if (c && ok && !c.done) { c.done = 1; bonus = ctReward(id, w.t); } const prime = b > a ? 20 * b : 0, tot = wage + bonus + prime, xp = Math.round(12 * (1 + w.t) * (ok ? 1 : .5));
+  phase = ''; G.wk = null; G.coins += tot; G.energy = Math.max(0, G.energy - w.e); G.food = Math.max(0, G.food - 6); G.clean = Math.max(0, G.clean - 4); G.joy = clamp(G.joy + (ok ? 4 : -2), 0, 100); addXp(id, xp); go('home'); if (ok) { chirp(1.2); burst('conf', W / 2, H * .4, 26); } if (b > a) setTimeout(fan, 600);
+  sheet(`<div class="head"><h2>${JOBS[id].n}</h2><button class="round" data-a="close" aria-label="Fermer">${ic('croix')}</button></div><p><b>${ok ? 'Objectif atteint !' : 'Objectif manqué…'}</b> ${fmt(sc)}${unit(id, sc)} pour ${fmt(tg)} demandés (${TIERS[w.t][0]}).</p><div class="ms"><span>Salaire${ok ? ' × ' + TIERS[w.t][1] : ' réduit'} : <b>${wage}</b></span>${sb ? `<span>Série de ${G.js} : <b>+${Math.round(sb * 100)} %</b> inclus</span>` : ok ? '' : '<span>Série perdue.</span>'}${bonus ? `<span>Contrat du jour : <b>+${bonus}</b></span>` : ''}${prime ? `<span>Promotion ${RANKS[b][0]} : <b>+${prime}</b></span>` : ''}<span>XP de maîtrise : <b>+${xp}</b></span></div><p><b>Total : +${tot} pièces</b></p><div class="row"><button class="go" data-r="job:${id}:${w.t}">Rejouer</button><button data-a="close">Fermer</button></div>`); save();
+}
+Object.assign(RPG, { job: (id, t) => startWork(id, +t), ct: i => { const c = G.ct.l[i]; if (c && !c.done) startWork(c.id, c.t, +i); } });
