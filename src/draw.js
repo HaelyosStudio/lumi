@@ -6,7 +6,7 @@ const SKY = { jour: ['#8fd6ea', '#fdf0cc', '#a8ddb0', '#8acb92', '#74bb7c', '#5f
 let W = 0, H = 0, S = 50, GY = 0, CX = 0, CAMX = 0, CAMY = 0, T = 0;
 const X = x => CX + (x - CAMX) * S, Y = y => GY - (y - CAMY) * S;
 const hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
-function at(c, x, y, a, fn, k = 1) { c.save(); c.translate(X(x), Y(y)); c.rotate(-a); c.scale(S * k, S * k); fn(c); c.restore(); }
+function at(c, x, y, a, fn, k = 1) { c.save(); try { c.translate(X(x), Y(y)); c.rotate(-a); c.scale(S * k, S * k); fn(c); } finally { c.restore(); } }
 const fill = (c, col, f) => { c.fillStyle = col; c.beginPath(); f(c); c.fill(); };
 const ell = (c, x, y, a, b, r = 0) => { c.moveTo(x + a, y); c.ellipse(x, y, a, b, r, 0, TAU); };
 const rr = (c, x, y, w, h, r) => c.roundRect(x, y, w, h, r);
@@ -85,7 +85,7 @@ function outfit(home) {
   return { scarf: t <= 10 || k === 'neige' || (k === 'vent' && t < 18), hat: t <= 4 || k === 'neige' ? (t <= -3 ? '#e8584d' : '#5c8de6') : 0, coat: k === 'pluie', umb: home && k === 'pluie', shades: t >= 24 && day && k !== 'pluie' && k !== 'neige', fan: home && t >= 28 };
 }
 const me = (x = {}) => ({ col: G.col, stage: stage(), ...outfit(!!x.home), ...x });
-const shadow = (x, y, r, h = 0) => at(cx, x, y, 0, c => { c.globalAlpha = .18 / (1 + h); fill(c, '#1e3a2a', c => ell(c, 0, .03, r * (1 - h * .1), r * .2)); });
+const shadow = (x, y, r, h = 0) => { if (h > 12) return; at(cx, x, y, 0, c => { c.globalAlpha = .18 / (1 + h); fill(c, '#1e3a2a', c => ell(c, 0, .03, r * Math.max(.2, 1 - h * .08), r * .2)); }); };
 
 /* Décor */
 let HZ = 0, wx = { kind: 'clair', t: 0, next: 25, rb: 0 };
@@ -98,25 +98,39 @@ function tree(x, y, sz, col, pal, i) {
 }
 function land(pal, x0 = CAMX, flat = true) {
   const [a, b, h1, h2, gr, dk, lf] = pals(pal), g0 = HZ, g = cx.createLinearGradient(0, 0, 0, g0); g.addColorStop(0, a); g.addColorStop(1, b); cx.fillStyle = g; cx.fillRect(0, 0, W, H);
-  if (pal === 'nuit') { for (let i = 0; i < 50; i++) { cx.globalAlpha = .35 + .5 * Math.abs(Math.sin(T * .7 + i)); fill(cx, '#fff6d8', c => ell(c, hash(i) * W, hash(i + 70) * g0 * .8, 1 + hash(i + 5) * 1.3, 1 + hash(i + 5) * 1.3)); } cx.globalAlpha = 1; fill(cx, '#fff1c4', c => ell(c, W * .8, H * .22, 30, 30)); fill(cx, a, c => ell(c, W * .8 - 13, H * .22 - 7, 26, 26)); }
+  if (pal === 'nuit') { for (let i = 0; i < 50; i++) { cx.globalAlpha = .35 + .5 * Math.abs(Math.sin(T * .7 + i)); fill(cx, '#fff6d8', c => ell(c, hash(i) * W, hash(i + 70) * g0 * .8, 1 + hash(i + 5) * 1.3, 1 + hash(i + 5) * 1.3)); } cx.globalAlpha = 1; cx.save(); cx.beginPath(); cx.rect(0, 0, W, H); cx.arc(W * .8 - 13, H * .22 - 7, 26, 0, TAU); cx.clip('evenodd'); fill(cx, '#fff1c4', c => ell(c, W * .8, H * .22, 30, 30)); cx.restore(); }
   else { fill(cx, pal === 'soir' ? '#ffe3a8' : '#fff7d6', c => ell(c, W * .78, pal === 'soir' ? g0 - 130 : H * .24, 34, 34)); fill(cx, pal === 'soir' ? 'rgba(255,227,168,.25)' : 'rgba(255,247,214,.3)', c => ell(c, W * .78, pal === 'soir' ? g0 - 130 : H * .24, 52, 52));
     for (let i = 0; i < 5; i++) { const s = 40 + hash(i) * 34, x = ((hash(i + 4) * (W + 300) + T * (3 + i) - x0 * 6) % (W + 300) + W + 300) % (W + 300) - 150, y = H * (.14 + hash(i + 8) * .24); cx.globalAlpha = .85; fill(cx, wx.kind === 'pluie' ? '#d9dfe8' : '#fffdf6', c => { ell(c, x, y, s, s * .34); ell(c, x - s * .3, y - s * .2, s * .38, s * .34); ell(c, x + s * .25, y - s * .26, s * .44, s * .4); }); } cx.globalAlpha = 1; }
+  { const mc = mix(mix(h1, a, .55), '#ffffff', pal === 'jour' ? .15 : 0), mx = u => g0 - 120 - Math.abs(Math.sin(u * .004 + 1)) * 70 - Math.sin(u * .011) * 22; fill(cx, mc, c => { c.moveTo(0, H); for (let x = 0; x <= W + 12; x += 12) c.lineTo(x, mx(x + x0 * S * .05)); c.lineTo(W, H); });
+ }
   [[h1, .12, 70, .006, 34], [h2, .3, 30, .011, 20]].forEach(([col, par, up, f, am], k) => {
     const hy = u => g0 - up - Math.sin(u * f + k) * am - Math.sin(u * f * 2.3 + 2) * am * .4;
     fill(cx, col, c => { c.moveTo(0, H); for (let x = 0; x <= W + 12; x += 12) c.lineTo(x, hy(x + x0 * S * par)); c.lineTo(W, H); });
     const sp = k ? 96 : 150, off = x0 * S * par; for (let i = Math.floor((off - 60) / sp); i * sp < off + W + 60; i++) if (hash(i * 3 + k * 40) < (k ? .6 : .45)) { const u = i * sp + hash(i) * 30, sx = u - off; tree(sx, hy(u) + 4, (k ? 26 : 38) + hash(i + 7) * 12, mix(lf, col, k ? .1 : .35), pal, i); }
   });
   if (flat) soil(pal, () => 0);
+  if (flat) life(pal, g0);
+}
+const SEA_SNOW = () => season() === 'hiver';
+function life(pal, g0) { // oiseaux, papillons et lucioles : le monde bouge derrière Lumi
+  const sea = season(); if (calm || wx.kind === 'pluie') return;
+  if (pal !== 'nuit' && sea !== 'hiver') for (let i = 0; i < 4; i++) { const x = ((T * (18 + i * 5) + i * 260) % (W + 160)) - 80, y = H * (.12 + i * .06) + Math.sin(T * 1.3 + i * 2) * 14, f = Math.sin(T * 9 + i * 3) * 5; line(cx, 'rgba(60,50,80,.6)', 1.8, c => { c.moveTo(x - 9, y - f * .6); c.quadraticCurveTo(x - 4, y - f - 3, x, y); c.quadraticCurveTo(x + 4, y - f - 3, x + 9, y - f * .6); }); }
+  if (pal === 'jour' && (sea === 'printemps' || sea === 'ete')) for (let i = 0; i < 3; i++) { const x = W * (.2 + i * .3) + Math.sin(T * .6 + i * 2) * 90, y = g0 - 50 - i * 22 + Math.sin(T * 1.4 + i) * 20, f = Math.abs(Math.sin(T * 11 + i)) * 5 + 1.5, col = ['#ffb0d0', '#ffe08a', '#d9c4ff'][i]; fill(cx, col, c => { ell(c, x - 3, y, f, 4, -.5); ell(c, x + 3, y, f, 4, .5); }); }
+  if (pal !== 'jour') for (let i = 0; i < 14; i++) { const x = hash(i) * W + Math.sin(T * .5 + i) * 30, y = g0 - 10 - hash(i + 9) * 150 + Math.cos(T * .6 + i * 2) * 18; cx.globalAlpha = .35 + .6 * Math.abs(Math.sin(T * 1.7 + i * 5)); fill(cx, '#fff2a8', c => ell(c, x, y, 2.4, 2.4)); cx.globalAlpha = .18; fill(cx, '#fff2a8', c => ell(c, x, y, 7, 7)); cx.globalAlpha = 1; }
 }
 function soil(pal, yf) {
   const [, , , , gr, dk, lf, bl] = pals(pal), sea = season(), path = d => c => { c.moveTo(-5, H + 5); for (let x = -5; x <= W + 10; x += 8) c.lineTo(x, Y(yf(CAMX + (x - CX) / S)) + d); c.lineTo(W + 10, H + 5); };
   fill(cx, mix(gr, '#ffffff', pal === 'jour' ? .22 : .08), path(-1)); fill(cx, gr, path(Math.max(5, S * .14))); fill(cx, dk, path(S * 1.1 + 20));
+  { const g = cx.createLinearGradient(0, Y(yf(CAMX)) + S * 1.1, 0, H); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(20,10,30,.28)'); cx.fillStyle = g; cx.fillRect(0, Y(yf(CAMX)) + S * 1.1, W, H);
+    line(cx, 'rgba(255,255,255,.22)', 2, c => { c.moveTo(-5, Y(yf(CAMX - CX / S)) + 3); for (let x = -5; x <= W + 10; x += 16) c.lineTo(x, Y(yf(CAMX + (x - CX) / S)) + 3 + Math.sin(x * .05) * .8); }); }
   const a = Math.floor(CAMX - CX / S) - 1, b = a + W / S + 3, FL = { printemps: ['#ffc4cf', '#fff6dc', '#ffb0d0', '#d9c4ff'], ete: ['#fff6dc', '#ffe08a', '#ffc4cf'] }[sea];
   for (let i = a; i < b; i++) for (let j = 0; j < 2; j++) {
     const q = i * 2 + j, x = i + hash(q) * .9, y = yf(x), h = hash(q + 50), px = X(x), py = Y(y);
-    if (h < .4) line(cx, bl, 2.2, c => { for (const d of [-4, 0, 4]) { c.moveTo(px + d * .6, py + 1); c.lineTo(px + d * 1.5, py - 5 - hash(q + d) * 4); } });
+    if (h < .4) line(cx, bl, 2.2, c => { for (const d of [-4, 0, 4]) { c.moveTo(px + d * .6, py + 1); c.lineTo(px + d * 1.5 + Math.sin(T * 1.8 + q + d) * 1.8, py - 5 - hash(q + d) * 4); } });
     else if (FL && h > (sea === 'printemps' ? .62 : .8)) { const fy = py + S * (.35 + hash(q) * .5), col = FL[((q % FL.length) + FL.length) % FL.length]; fill(cx, col, c => { for (let p = 0; p < 5; p++) ell(c, px + Math.cos(p * 1.257) * 3.6, fy + Math.sin(p * 1.257) * 3.6, 2.7, 2.7); }); fill(cx, '#f2b04a', c => ell(c, px, fy, 2.1, 2.1)); }
     const h2 = hash(q + 90);
+    if (hash(q + 200) < .3) { const r = 2 + hash(q + 201) * 4, yy = py + S * (.55 + hash(q + 202) * 1.4); fill(cx, mix(dk, '#000', .22), c => ell(c, px, yy, r * 1.6, r)); fill(cx, 'rgba(255,255,255,.16)', c => ell(c, px - r * .4, yy - r * .35, r * .7, r * .35)); }
+    if (hash(q + 300) < .08) line(cx, mix(dk, '#000', .3), 2, c => { const yy = py + S * .4; c.moveTo(px, yy); c.quadraticCurveTo(px + 10, yy + S * .5, px + 4 + hash(q) * 14, yy + S * .9); });
     if (h2 < .05) { const R = S * (.26 + hash(q + 3) * .22), col = mix(sea === 'automne' ? '#c5873a' : '#4fa863', dk, pal === 'jour' ? 0 : .4); fill(cx, col, c => { ell(c, px, py - R * .5, R, R * .8); ell(c, px - R * .7, py - R * .3, R * .6, R * .5); ell(c, px + R * .7, py - R * .3, R * .6, R * .5); }); fill(cx, 'rgba(255,255,255,.2)', c => ell(c, px - R * .3, py - R * .8, R * .3, R * .18)); if (sea === 'hiver') fill(cx, '#fff', c => ell(c, px, py - R * 1.15, R * .8, R * .25)); else if (sea === 'printemps') fill(cx, '#ffc4d8', c => { for (let k = 0; k < 4; k++) ell(c, px + (hash(q + k) - .5) * R * 1.6, py - R * (.4 + hash(q + k + 9) * .6), 2.4, 2.4); }); }
     else if (h2 > .94 && sea !== 'hiver') { const R = S * .14; fill(cx, '#fff1e0', c => rr(c, px - R * .35, py - R * 1.1, R * .7, R * 1.2, 3)); fill(cx, sea === 'automne' ? '#d9822f' : '#ff6f61', c => { c.moveTo(px - R, py - R * 1); c.quadraticCurveTo(px, py - R * 2.6, px + R, py - R); c.closePath(); }); fill(cx, '#fff', c => { ell(c, px - R * .3, py - R * 1.4, R * .2, R * .2); ell(c, px + R * .35, py - R * 1.2, R * .16, R * .16); }); }
     if (sea === 'hiver' && h2 > .55 && h2 < .72) fill(cx, '#fff', c => ell(c, px, py + 2, S * (.18 + hash(q) * .2), S * .08));

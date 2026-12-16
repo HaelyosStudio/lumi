@@ -108,14 +108,14 @@ function homeStep() {
   else {
     b.applyTorque(-b.getAngle() * 14 - b.getAngularVelocity() * 1.5, true);
     if (on && !h.was && h.pv < -6) { h.sv += 2.6; snd(190, .12, 'triangle', .06, 110); if (h.pv < -11) feel('dizzy', 'o', 1.6); }
-    if (on && mode === 'home' && !(h.dance > 0)) {
+    if (on && mode === 'home') {
       h.next -= DT; const f = h.foods[0], skill = clamp(best('walk') / 32, 0, 1), hop = (dx, k = 1) => { b.setLinearVelocity(V(clamp(dx * 1.6, -1 - 2.4 * skill, 1 + 2.4 * skill), 2.6 * k + skill)); h.sv -= 1; h.face = Math.sign(dx); h.next = .75 - skill * .35; snd(300, .07, 'sine', .025, 420); if (skill < .1 && Math.random() < .25) b.setAngularVelocity((Math.random() - .5) * 14); };
       if (f && G.food < 99) { if (h.next < 0) hop(f.b.getPosition().x - p.x); }
       else if (h.ball && G.energy > 5) { if (h.next < 0) hop((h.ball.getPosition().x - p.x) * 1.3 || .5, 1.25); }
       else if (h.next < -2.5 - hash(h.t) * 3) { hop((Math.random() - .5) * 3 - p.x * .3); h.next = 1; }
     }
   }
-  danceStep(); autoSay(DT); h.pv = v.y; h.was = on; h.sv += (-h.sq * 260 - h.sv * 13) * DT; h.sq = clamp(h.sq + h.sv * DT, -.3, .35);
+  autoSay(DT); h.pv = v.y; h.was = on; h.sv += (-h.sq * 260 - h.sv * 13) * DT; h.sq = clamp(h.sq + h.sv * DT, -.3, .35);
   for (const f of h.foods) {
     const q = f.b.getPosition(); f.age += DT;
     if (G.food >= 99 && f.age > 30) { f.dead = 1; h.w.destroyBody(f.b); if (f.id === 'fruit') G.fruits++; else G.inv[f.id] = (G.inv[f.id] || 0) + 1; dock(); continue; }
@@ -126,7 +126,7 @@ function homeStep() {
   h.w.step(DT, 6, 3);
 }
 function drawHome() {
-  const wide = W > H, vw = wide ? 11 : 5.7; S = Math.min(W / vw, H / 7, 105); CX = W / 2; GY = H * (wide ? .74 : .7); CAMX = CAMY = 0; if (H < 440) GY = H * .66; land(homePal(), 0);
+  const wide = W > H, vw = wide ? 11 : 5.7; S = Math.min(W / vw, H / 7, 105); CX = W / 2; GY = H * (wide ? .74 : .7); CAMX = CAMY = 0; if (H < 440) GY = H * .66; HZ = GY; land(homePal(), 0);
   const half = W / S / 2, n = Math.floor(best('house') + .01), hx = -half * (wide ? .62 : .5), cxr = half * (wide ? .64 : .56);
   const kb = wide ? .75 : .5, bk = (x, f) => at(cx, x, .2, 0, f, kb);
   if (stars('xylo')) bk(-half * (wide ? .9 : .78), c => { for (let k = 0; k < 7; k++) { fill(c, '#a97850', c => rr(c, k * .3 - .95, -.62 - k * .05, .05, .6 + k * .05, .02)); fill(c, NOTE[k], c => rr(c, k * .3 - 1.05, -.66 - k * .05, .26, .14, .05)); } });
@@ -168,7 +168,7 @@ const setLoc = (lat, lon, city) => { G.loc = { lat: +lat.toFixed(2), lon: +lon.t
 let sideSig = '';
 function side() {
   const el = $('#side'), show = mode === 'home'; el.hidden = !show; if (!show) return; const sg = G.coins + ':' + potRipe() + (dojoDone() ? 'd' : ''); if (sg === sideSig) return; sideSig = sg;
-  el.innerHTML = `<button class="pill" data-a="shop" aria-label="Boutique, ${G.coins} pièces">${ic('piece')}<b>${G.coins}</b></button><button class="pill" data-a="job">${ic('mallette')}Travail</button><button class="pill" data-a="pot">${ic('pousse')}Potager${potRipe() ? ' (' + potRipe() + ')' : ''}</button><button class="pill" data-a="dojo">${ic('balle')}Dojo${dojoDone() ? ' !' : ''}</button><button class="pill" data-r="chat">${ic('coeur')}Discuter</button><button class="pill" data-r="cares">${ic('pousse')}Câlins</button><button class="pill" data-a="mast">${ic('coeur')}Maîtrises</button>`;
+  el.innerHTML = `<button class="pill" data-a="shop" aria-label="Boutique, ${G.coins} pièces">${ic('piece')}<b>${G.coins}</b></button><button class="pill" data-a="job">${ic('mallette')}Travail</button><button class="pill" data-a="pot">${ic('pousse')}Potager${potRipe() ? ' (' + potRipe() + ')' : ''}</button><button class="pill" data-a="dojo">${ic('balle')}Dojo${dojoDone() ? ' !' : ''}</button><button class="pill" data-r="chat">${ic('coeur')}Discuter</button><button class="pill" data-a="mast">${ic('coeur')}Maîtrises</button>`;
 }
 function dropFood(id) {
   if (home.foods.length > 4) { toast('Laisse-lui finir ce qu’il y a par terre.'); return; }
