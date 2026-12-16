@@ -140,7 +140,7 @@ const RPG = {
   wat: i => { const p = G.pot.p[i]; if (!p || p.w >= 3) return; p.w++; env.focus = +i; env.watT = T; addXp('pot', 1); snd(500, .15, 'sine', .04, 800); potBack(); save(); },
   har: i => { const p = G.pot.p[i]; if (!p || potLeft(p) > 0) return; const c = CROPS[p.c], y = 1 + lvl('pot') * .02, co = Math.round(c.sell * y), fr = Math.round(c.fr * y), [x, yy] = potXY(+i); G.coins += co; G.fruits += fr; G.pot.p[i] = null; env.focus = +i; burst('conf', X(x), Y(yy + .8), 16); addXp('pot', Math.round(c.sell * .8) + 5); toast(`${c.e} ${c.n} : +${co} pièces, +${fr} fruits`, 2800); chirp(1.2); potBack(); dock(); top(); save(); },
   parcel: () => { const c = 30 * 2 ** (G.pot.n - 1); if (G.pot.n >= 8 || G.coins < c) return; G.coins -= c; G.pot.n++; G.pot.p.push(null); potBack(); top(); save(); },
-  o: k => duelOrder(k), ia: k => interact(k), send: sendChat, chat: chatSheet, cares: caressSheet,
+  o: k => duelOrder(k), send: sendChat, chat: chatSheet,
   dt: t => { dojoTab = t; dojoSheet(); }, dw: k => { G.wpn = k; dojoSheet(); }, dtac: k => { G.tac = k; dojoSheet(); }, dojo: () => { if (mode === 'train') { phase = ''; go('home'); } dojoSheet(); }, fight: startFight,
   dlearn: k => startSkill('w_' + k), dwatch: () => startDojo(G.dojo.w),
   dbuy: k => { if (G.coins < WEAP[k].p) return; G.coins -= WEAP[k].p; G.wl[k] = 0; chirp(1.1); dojoSheet(); top(); save(); },
@@ -163,21 +163,6 @@ function drawSay() {
   cx.save(); cx.globalAlpha = clamp((h.say.until - T) * 3, 0, 1); fill(cx, '#fffaf0', c => { rr(c, x - w / 2, y, w, hh, 14); c.moveTo(x - 8, y + hh); c.lineTo(clamp(X(p.x), x - w / 2 + 16, x + w / 2 - 16), y + hh + 12); c.lineTo(x + 8, y + hh); });
   cx.fillStyle = '#4a3a55'; cx.textAlign = 'center'; lines.forEach((s, i) => cx.fillText(s, x, y + 22 + i * 20)); cx.restore();
 }
-function caressSheet() {
-  const B = [['pet', 'Caresser'], ['tickle', 'Chatouiller'], ['hug', 'Faire un câlin'], ['toss', 'Lancer en l’air'], ['dance', 'Danser'], ['brush', 'Brosser']];
-  sheet(`<div class="head"><h2>Jouer avec ${esc(G.name)}</h2><button class="round" data-a="close" aria-label="Fermer">${ic('croix')}</button></div><div class="grid">${B.map(([k, n]) => `<button class="sk" data-r="ia:${k}"><div><b>${n}</b></div></button>`).join('')}</div>`);
-}
-function interact(k) {
-  if (mode !== 'home') return; $('#sheet').hidden = true; const h = home, b = h.b, p = b.getPosition(), px = X(p.x), py = Y(p.y) - S * .5; G.joy = clamp(G.joy, 0, 100);
-  if (k === 'pet') { G.joy = Math.min(100, G.joy + 4); feel('love', 'smile', 2.2); burst('heart', px, py, 4); chirp(.9); say(pk(['Mmh, c’est doux…', 'Encore un peu !', 'J’adore les caresses.'])); }
-  else if (k === 'tickle') { G.joy = Math.min(100, G.joy + 3); feel('happy', 'open', 1.8); h.sv += 3; b.setAngularVelocity(8); chirp(1.3); setTimeout(() => chirp(1.5), 150); say(pk(['Hihi ! Arrête !', 'Ha ha ! Pas là !', 'Ça chatouille !'])); }
-  else if (k === 'hug') { G.joy = Math.min(100, G.joy + 6); feel('love', 'smile', 2.8); burst('heart', px, py, 9); h.sv += 2; fan(); say(pk(['Un gros câlin !', 'Je suis bien, là.', 'Reste encore un peu.'])); }
-  else if (k === 'toss') { b.setLinearVelocity(V(0, 13)); b.setAngularVelocity(10); G.joy = Math.min(100, G.joy + 3); feel('wow', 'o', 1.4); say('Wouiiiii !', 1.6); setTimeout(() => { feel('dizzy', 'o', 1.6); say('Le monde tourne…', 2.2); }, 1700); }
-  else if (k === 'dance') { if (G.energy < 5) { toast(`${G.name} est trop fatigué pour danser.`); return; } G.energy -= 3; G.joy = Math.min(100, G.joy + 5); h.dance = 7; h.dn = 0; feel('happy', 'open', 6); say('On danse !', 2.4); }
-  else if (k === 'brush') { G.clean = Math.min(100, G.clean + 18); G.joy = Math.min(100, G.joy + 2); feel('happy', 'smile', 1.6); burst('bulle', px, py, 10); chirp(1.1); say(pk(['Tout propre !', 'Ça sent bon.', 'Merci, c’est agréable.'])); }
-  dock(); top();
-}
-function danceStep() { const h = home; if (h.dance > 0 && mode === 'home') { h.dance -= DT; h.dn = (h.dn || 0) - DT; if (h.dn <= 0 && touching(h.b, o => o === h.g)) { h.dn = .42; h.b.setLinearVelocity(V(Math.sin(h.t * 2.5) * 1.4, 3.4)); h.b.setAngularVelocity(Math.sin(h.t * 5) * 5); h.sv -= 1; snd([392, 494, 587, 523][(h.t * 2.4 | 0) % 4], .12, 'triangle', .04); if (Math.random() < .4) burst('conf', X(h.b.getPosition().x), Y(h.b.getPosition().y) - S * .6, 2); } } }
 function autoSay(dt) {
   const h = home; if (!h || mode !== 'home') return; h.chat = (h.chat ?? 20) - dt; if (h.chat > 0) return; h.chat = 30 + Math.random() * 40;
   const l = G.food < 25 ? ['J’ai un petit creux…', 'Mon ventre gargouille.'] : G.clean < 25 ? ['Je me sens un peu sale…'] : G.joy < 25 ? ['On joue un peu ?', 'Je m’ennuie…'] : G.energy < 25 ? ['Je commence à avoir sommeil.'] : ['Quelle belle journée !', 'Tu veux discuter ?', 'Je m’entraîne bientôt ?', `J’ai ${total()} étoiles !`, 'Regarde comme je saute bien !'];
