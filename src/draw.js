@@ -219,7 +219,7 @@ function chassis(c, s, rider) {
 const face = (e, d = {}) => e.fell ? { eye: 'dizzy', mouth: 'o' } : d;
 const VIEW = { walk: [6.4, 5], jump: [8.6, 5.4], catch: [7, 7.6], ball: [9.6, 6], field: [9.8, 5], house: [7.4, 6.6], car: [9, 6], drive: [9.6, 6.4], fish: [9, 7.6], rocket: [9.6, 7.6], xylo: [9.6, 7.2], bridge: [14, 6.2], swing: [12.5, 7], crepe: [8, 6.4], garden: [10.5, 6.2], juggle: [9.5, 7], mail: [10.5, 6], fire: [11, 6.4], pot: [10, 6.4], duel: [10, 6] };
 function camOf(id, e) {
-  if (id === 'pot' || id === 'duel' || id.startsWith('w_')) return [0, 0];
+  if (id === 'pot' || id === 'duel' || id === 'land' || id.startsWith('w_')) return [0, 0];
   if (id === 'crepe' || id === 'garden' || id === 'juggle') return [0, 0]; if (id === 'mail') return [4.2, 0]; if (id === 'fire') return [1.7, 0];
   if (id === 'fish') return [1.6, -2.6]; if (id === 'rocket' || id === 'xylo') return [0, 0]; if (id === 'bridge') return [4.5, -1.6];
   if (id === 'swing') return [e.rel ? clamp(e.b.getPosition().x * .55 + 1.5, 1, 7) : 1.8, 0];
@@ -453,14 +453,15 @@ DRAW.pot = e => {
   Array.from({ length: 8 }, (_, i) => P.p[i]).forEach((p, i) => {
     const [x, y] = potXY(i), k = i < 4 ? 1 : .85, locked = i >= P.n;
     at(cx, x, y, 0, c => { fill(c, locked ? 'rgba(120,100,80,.35)' : '#7a5236', c => rr(c, -.9, -.08, 1.8, .42, .18)); fill(c, locked ? 'rgba(150,130,100,.3)' : '#9a6b46', c => rr(c, -.85, -.1, 1.7, .22, .12)); if (locked) { c.fillStyle = '#fff'; c.font = '700 .4px Grandstander,sans-serif'; c.textAlign = 'center'; c.fillText('🔒', 0, .22); } c.fillStyle = 'rgba(255,255,255,.8)'; c.font = '700 .26px Grandstander,sans-serif'; c.textAlign = 'center'; c.fillText(String(i + 1), 0, .52); }, k);
-    if (!p) return; const cr = CROPS[p.c], g = clamp(1 - potLeft(p) / potDur(p.c, p.w), 0, 1);
+    if (!p) return; const cr = CROPS[p.c], g = clamp(1 - potLeft(p) / potDur(p.c), 0, 1);
     at(cx, x, y + .1, sw * (.5 + i % 3 * .3), c => {
       if (g < .12) fill(c, '#b98a5e', c => ell(c, 0, -.04, .16, .08));
       else if (g < 1) { const h = .25 + g * .85; line(c, '#5fa56b', .06, c => { c.moveTo(0, 0); c.quadraticCurveTo(.05, -h * .5, 0, -h); }); const n = 1 + Math.floor(g * 4); for (let j = 0; j < n; j++) fill(c, g > .6 ? '#79c267' : '#a6dd78', c => ell(c, (j % 2 ? .16 : -.16) * (.6 + g), -h * (.35 + j * .14), .13 + g * .1, .07 + g * .05, j % 2 ? .5 : -.5)); }
       else { line(c, '#5fa56b', .06, c => { c.moveTo(0, 0); c.lineTo(0, -.55); }); fill(c, '#79c267', c => { ell(c, -.22, -.3, .2, .09, -.5); ell(c, .22, -.3, .2, .09, .5); }); c.font = `${.55 + Math.sin(T * 5 + i) * .03}px sans-serif`; c.textAlign = 'center'; c.fillText(cr.e, 0, -.55); if (Math.sin(T * 3 + i) > .6) fill(c, '#ffd35c', c => starP(c, .1)); }
     }, k * 1.15);
-    if (p.w > 0 && g < 1) at(cx, x, y + .55, 0, c => { for (let j = 0; j < p.w; j++) fill(c, '#74d3e6', c => ell(c, (j - (p.w - 1) / 2) * .22, 0, .05, .07)); }, k);
+    const wd = Math.min(3, Math.floor(g * 4)); if (wd > 0 && g < 1) at(cx, x, y + .55, 0, c => { for (let j = 0; j < wd; j++) fill(c, '#74d3e6', c => ell(c, (j - (wd - 1) / 2) * .22, 0, .05, .07)); }, k);
   });
+  if (T > e.nextW) { const g = G.pot.p.map((p, i) => p ? i : -1).filter(i => i >= 0); if (g.length) { e.focus = g[Math.random() * g.length | 0]; e.watT = T; } e.nextW = T + 4 + Math.random() * 3; }
   const tx = potXY(e.focus || 0)[0] + .95, lx = e.lx += (clamp(tx, -4, 4) - e.lx) * .06, wat = T - e.watT < 1.3;
   at(cx, lx, 0, 0, c => mochi(c, me({ r: .5, look: [-1, 0], arm: wat ? 1 : .3, eye: 'happy', mouth: wat ? 'open' : 'smile', hat: '#79c267' })), 1); 
   if (wat) { at(cx, lx - .45, .75, -.3, c => { fill(c, '#5b9bd5', c => rr(c, -.18, -.12, .36, .26, .06)); line(c, '#5b9bd5', .06, c => { c.moveTo(-.18, -.02); c.lineTo(-.4, -.18); }); }); for (let j = 0; j < 5; j++) at(cx, lx - .85 - j * .03, .75 - ((T * 2 + j * .2) % 1) * .7, 0, c => fill(c, '#74d3e6', c => ell(c, 0, 0, .04, .06))); }
