@@ -581,15 +581,29 @@ class SLance extends Strike { static cfg = { reach: 2.1, cd: .9 }; }
 class SArc extends Strike { static cfg = { reach: 4.2, cd: 1, k: .8 }; }
 class SMarteau extends Strike { static cfg = { reach: 1.1, cd: 1.6 }; }
 class SFouet extends Strike { static cfg = { reach: 1.9, cd: .35 }; }
-/* Combat à l'écran : tout est calculé par fightStep (rpg.js) */
+/* Combat à l'écran : tout est calculé par fightStep (rpg.js), le joueur donne des ordres */
 class Duel extends Base {
-  constructor(seed, o) { super(seed); this.cfg = o; this.s = fightInit(o.w, o.tac, o.wl, o.ar, o.n, o.tr); this.max = 150; this.lsw = 0; this.esw = 0; this.pops = []; this.lh = 0; this.eh = 0; this.num = o.n; }
+  constructor(seed, o) { super(seed); this.cfg = o; this.s = fightInit(o.w, o.tac, o.wl, o.ar, o.n, o.tr, o.fr); this.max = 150; this.lsw = 0; this.esw = 0; this.pops = []; this.lh = 0; this.eh = 0; this.num = o.n; this.dg = 0; this.tl = 0; this.fl = 0; }
   obs() { return []; }
+  order(k) { const ok = fightOrder(this.s, k); if (ok && k === 'dodge') this.dg = .4; if (ok && k === 'tech') { this.lsw = 1; this.eh = 1; this.fl = 1; } this.flush(); return ok; }
+  pop(x, txt, c, col) { this.pops.push({ x, y: 1.4, t: 0, txt, c, col }); }
+  flush() {
+    for (const v of this.s.evs) {
+      if (v.t === 'hit' || v.t === 'crit') { this.lsw = 1; this.eh = 1; this.pop(2.4, (v.t === 'crit' ? '!' : '') + '-' + v.d, v.t === 'crit'); this.ev(v.t, 2.4, .8); }
+      else if (v.t === 'shield') { this.lsw = 1; this.pop(2.4, 'Bouclier ' + v.d, 0, '#9aa6b2'); this.ev('ok', 2.4, .8); }
+      else if (v.t === 'tech') { this.pop(2.4, 'TECHNIQUE -' + v.d, 1); this.ev('crit', 2.4, .8); }
+      else if (v.t === 'hurt') { this.esw = 1; this.lh = 1; this.pop(-2.2, '-' + v.d, 0, '#ff9a8a'); this.ev('splash', -2.2, .6); }
+      else if (v.t === 'parry') { this.lsw = 1; this.eh = 1; this.fl = 1; this.pop(-1, 'PARADE PARFAITE ! -' + v.d, 1, '#8fd6ea'); this.ev('crit', 2.4, .8); }
+      else if (v.t === 'block') { this.pop(-1.4, 'Paré', 0, '#8fd6ea'); this.ev('ok', -2, .8); }
+      else if (v.t === 'dodge') { this.pop(-1.4, 'Esquive !', 0, '#b8f0a8'); this.ev('ok', -2, .8); }
+      else if (v.t === 'heal') { this.pop(-2.2, '+' + v.d, 0, '#79c267'); this.ev('ok', -2.2, .8); }
+      else if (v.t === 'rage') { this.pop(2.4, 'Furie !', 1, '#ff7d6b'); }
+      else if (v.t === 'tel') this.tl = this.s.tkind === 'h' ? 1.1 : .8;
+    }
+  }
   tick() {
-    const s = this.s, h0 = s.me.hp, e0 = s.en.hp; fightStep(s, DT); this.lsw = Math.max(0, this.lsw - DT * 4); this.esw = Math.max(0, this.esw - DT * 4); this.lh = Math.max(0, this.lh - DT * 3); this.eh = Math.max(0, this.eh - DT * 3);
-    if (s.ev) { this.lsw = 1; this.eh = 1; this.pops.push({ x: 2.2, y: 1.4, t: 0, txt: (s.ev === 'crit' ? '!' : '') + '-' + Math.round(e0 - s.en.hp), c: s.ev === 'crit' }); this.ev(s.ev, 2.2, .8); }
-    if (s.me.hp < h0) { this.esw = 1; this.lh = 1; this.pops.push({ x: -2.2, y: 1.4, t: 0, txt: '-' + Math.max(1, Math.round(h0 - s.me.hp)) }); this.ev('splash', -2.2, .6); }
-    for (const p of this.pops) p.t += DT; this.pops = this.pops.filter(p => p.t < 1); if (s.res) this.done = true; this.score = s.res === 'win' ? 1 : 0;
+    const s = this.s; fightStep(s, DT); this.lsw = Math.max(0, this.lsw - DT * 4); this.esw = Math.max(0, this.esw - DT * 4); this.lh = Math.max(0, this.lh - DT * 3); this.eh = Math.max(0, this.eh - DT * 3); this.dg = Math.max(0, this.dg - DT); this.fl = Math.max(0, this.fl - DT * 3); this.tl = Math.max(0, this.tl - DT);
+    this.flush(); for (const p of this.pops) p.t += DT; this.pops = this.pops.filter(p => p.t < 1.1); if (s.res) this.done = true; this.score = s.res === 'win' ? 1 : 0;
   }
 }
 Object.assign(ENVS, { w_baton: SBaton, w_epee: SEpee, w_lance: SLance, w_arc: SArc, w_marteau: SMarteau, w_fouet: SFouet, duel: Duel });

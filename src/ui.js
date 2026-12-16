@@ -39,7 +39,7 @@ const KEY = 'pousse-sauvegarde-1';
 function brain(id) { return L[id] || (L[id] = new Learner(id, G.sk[id])); }
 function save() { for (const id in L) G.sk[id] = L[id].save(); G.last = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) { } }
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(KEY)); if (!d || !d.born) return false; Object.assign(G, d); G.inv = G.inv || {}; G.jobs = G.jobs || {}; G.known = G.known || {}; G.coins = G.coins ?? 15; G.season = G.season || 'auto'; rpInit(); rpLegacy(d); } catch (e) { return false; }
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (!d || !d.born) return false; Object.assign(G, d); G.inv = G.inv || {}; G.jobs = G.jobs || {}; G.known = G.known || {}; G.coins = G.coins ?? 15; G.season = G.season || 'auto'; rpInit(); rpLegacy(d); G.chat = G.chat || []; } catch (e) { return false; }
   const h = clamp((Date.now() - G.last) / 36e5, 0, 48); for (const [k, v] of [['food', 8], ['clean', 5], ['joy', 5]]) G[k] = Math.max(Math.min(G[k], 15), G[k] - h * v); G.energy = Math.min(100, G.energy + h * 25); G.fruits = Math.min(Math.max(G.fruits, 12), G.fruits + Math.floor(h * 2)); return true;
 }
 const best = id => (L[id] || G.sk[id] || {}).best || 0;
@@ -108,14 +108,14 @@ function homeStep() {
   else {
     b.applyTorque(-b.getAngle() * 14 - b.getAngularVelocity() * 1.5, true);
     if (on && !h.was && h.pv < -6) { h.sv += 2.6; snd(190, .12, 'triangle', .06, 110); if (h.pv < -11) feel('dizzy', 'o', 1.6); }
-    if (on && mode === 'home') {
+    if (on && mode === 'home' && !(h.dance > 0)) {
       h.next -= DT; const f = h.foods[0], skill = clamp(best('walk') / 32, 0, 1), hop = (dx, k = 1) => { b.setLinearVelocity(V(clamp(dx * 1.6, -1 - 2.4 * skill, 1 + 2.4 * skill), 2.6 * k + skill)); h.sv -= 1; h.face = Math.sign(dx); h.next = .75 - skill * .35; snd(300, .07, 'sine', .025, 420); if (skill < .1 && Math.random() < .25) b.setAngularVelocity((Math.random() - .5) * 14); };
       if (f && G.food < 99) { if (h.next < 0) hop(f.b.getPosition().x - p.x); }
       else if (h.ball && G.energy > 5) { if (h.next < 0) hop((h.ball.getPosition().x - p.x) * 1.3 || .5, 1.25); }
       else if (h.next < -2.5 - hash(h.t) * 3) { hop((Math.random() - .5) * 3 - p.x * .3); h.next = 1; }
     }
   }
-  h.pv = v.y; h.was = on; h.sv += (-h.sq * 260 - h.sv * 13) * DT; h.sq = clamp(h.sq + h.sv * DT, -.3, .35);
+  danceStep(); autoSay(DT); h.pv = v.y; h.was = on; h.sv += (-h.sq * 260 - h.sv * 13) * DT; h.sq = clamp(h.sq + h.sv * DT, -.3, .35);
   for (const f of h.foods) {
     const q = f.b.getPosition(); f.age += DT;
     if (G.food >= 99 && f.age > 30) { f.dead = 1; h.w.destroyBody(f.b); if (f.id === 'fruit') G.fruits++; else G.inv[f.id] = (G.inv[f.id] || 0) + 1; dock(); continue; }
@@ -142,7 +142,7 @@ function drawHome() {
   if (h.ball) { const q = h.ball.getPosition(); shadow(q.x, 0, .3, q.y * .4); at(cx, q.x, q.y, h.ball.getAngle(), c => ballArt(c, .32)); }
   const v = h.b.getLinearVelocity(), sl = mode === 'sleep', f = h.foods[0], look = f ? [clamp(f.b.getPosition().x - p.x, -1, 1), clamp(p.y - f.b.getPosition().y, -1, 1)] : ptr.seen > T - 3 ? q0 : [Math.sin(T * .5) * .7, 0];
   at(cx, p.x, p.y, h.b.getAngle(), c => mochi(c, me({ r: .64, sq: h.sq + Math.sin(T * (sl ? 1.4 : 2.4)) * (sl ? .035 : .014) - clamp(Math.abs(v.y) * .012, 0, .1), look: sl ? [0, .5] : look, eye: sl ? 'sleep' : h.eye, mouth: sl ? 'smile' : h.mouth, home: true, snore: sl, dirt: clamp((55 - G.clean) / 50, 0, 1), sway: clamp(-v.x * .06 - v.y * .02, -.6, .6), arm: h.drag || v.y > 1 ? 1 : 0 })));
-  if (tool === 'wash') { cx.save(); cx.translate(ptr.seen > T - 3 ? ptr.x : W / 2 + 90, ptr.seen > T - 3 ? ptr.y : GY - 130); cx.rotate(-.25); fill(cx, '#f5a93b', c => rr(c, -27, -17, 54, 36, 11)); fill(cx, '#ffd35c', c => rr(c, -27, -19, 54, 30, 11)); fill(cx, '#f2b93f', c => { ell(c, -12, -7, 4, 3); ell(c, 6, -10, 3, 3); ell(c, 13, 0, 4, 3); ell(c, -3, 2, 3, 2); }); cx.restore(); }
+  drawSay(); if (tool === 'wash') { cx.save(); cx.translate(ptr.seen > T - 3 ? ptr.x : W / 2 + 90, ptr.seen > T - 3 ? ptr.y : GY - 130); cx.rotate(-.25); fill(cx, '#f5a93b', c => rr(c, -27, -17, 54, 36, 11)); fill(cx, '#ffd35c', c => rr(c, -27, -19, 54, 30, 11)); fill(cx, '#f2b93f', c => { ell(c, -12, -7, 4, 3); ell(c, 6, -10, 3, 3); ell(c, 13, 0, 4, 3); ell(c, -3, 2, 3, 2); }); cx.restore(); }
 }
 function need(k, v, icon, c, lab) { return `<div class="need ${v < 20 ? 'low' : ''}" style="--v:${Math.round(v)};--c:${v < 20 ? '#ff7d6b' : c}" role="img" aria-label="${lab} : ${Math.round(v)} %" title="${lab}"><i>${ic(icon)}</i></div>`; }
 let topSig = '';
@@ -168,7 +168,7 @@ const setLoc = (lat, lon, city) => { G.loc = { lat: +lat.toFixed(2), lon: +lon.t
 let sideSig = '';
 function side() {
   const el = $('#side'), show = mode === 'home'; el.hidden = !show; if (!show) return; const sg = G.coins + ':' + potRipe() + (dojoDone() ? 'd' : ''); if (sg === sideSig) return; sideSig = sg;
-  el.innerHTML = `<button class="pill" data-a="shop" aria-label="Boutique, ${G.coins} pièces">${ic('piece')}<b>${G.coins}</b></button><button class="pill" data-a="job">${ic('mallette')}Travail</button><button class="pill" data-a="pot">${ic('pousse')}Potager${potRipe() ? ' (' + potRipe() + ')' : ''}</button><button class="pill" data-a="dojo">${ic('balle')}Dojo${dojoDone() ? ' !' : ''}</button><button class="pill" data-a="mast">${ic('coeur')}Maîtrises</button>`;
+  el.innerHTML = `<button class="pill" data-a="shop" aria-label="Boutique, ${G.coins} pièces">${ic('piece')}<b>${G.coins}</b></button><button class="pill" data-a="job">${ic('mallette')}Travail</button><button class="pill" data-a="pot">${ic('pousse')}Potager${potRipe() ? ' (' + potRipe() + ')' : ''}</button><button class="pill" data-a="dojo">${ic('balle')}Dojo${dojoDone() ? ' !' : ''}</button><button class="pill" data-r="chat">${ic('coeur')}Discuter</button><button class="pill" data-r="cares">${ic('pousse')}Câlins</button><button class="pill" data-a="mast">${ic('coeur')}Maîtrises</button>`;
 }
 function dropFood(id) {
   if (home.foods.length > 4) { toast('Laisse-lui finir ce qu’il y a par terre.'); return; }
@@ -239,7 +239,7 @@ function curve() {
   const x = i => 5 + i * (w - 12) / Math.max(12, q.length - 1); k.beginPath(); q.forEach((v, i) => k.lineTo(x(i), y(v))); k.strokeStyle = '#ff7d6b'; k.lineWidth = 3; k.lineJoin = k.lineCap = 'round'; k.stroke(); k.fillStyle = '#ff7d6b'; k.beginPath(); k.arc(x(q.length - 1), y(q.at(-1)), 4.5, 0, TAU); k.fill();
 }
 function panel() {
-  if (phase === 'pot') { $('#panel').innerHTML = potHtml(); return; } if (phase === 'dojo') { $('#panel').innerHTML = dojoHtml(); return; }
+  if (phase === 'pot') { $('#panel').innerHTML = potHtml(); return; } if (phase === 'duel') { $('#panel').innerHTML = duelHtml(); return; } if (phase === 'dojo') { $('#panel').innerHTML = dojoHtml(); return; }
   const p = $('#panel'), k = SK[cur], car = !!ENVS[cur].design, n = esc(G.name); let h = `<div class="tabs"><button data-a="solo" class="${['solo', 'tired', 'hungry'].includes(phase) ? 'on' : ''}">Elle apprend seule</button><button data-a="demo" class="${['solo', 'tired', 'hungry'].includes(phase) ? '' : 'on'}">${car ? 'Je construis' : 'Je lui montre'}</button></div>`;
   if (phase === 'solo') h += `<div class="stat" id="st"></div><canvas class="curve" role="img" aria-label="Courbe de progrès"></canvas><div class="row"><button class="leaf" id="good" data-a="good">Bravo !</button><button id="bad" data-a="bad">Pas ça</button><button data-a="speed" style="flex:0 0 76px" aria-label="Vitesse">×${speed}</button></div><p class="mut" id="hint" style="margin:8px 0 0">${car ? `À chaque essai, ${n} imagine 16 ${cur === 'car' ? 'voitures et garde les idées qui roulent le plus loin' : 'ponts et garde ceux qui tiennent avec le moins de matériaux'}.` : `${k.but} À chaque essai, ${n} imagine 16 variantes et garde ce qui marche.`}</p>`;
   if (phase === 'tired') h += `<p><b>${n} est épuisée.</b> En dormant, elle reprend des forces et s’entraîne en rêve.</p><div class="row"><button class="go" data-a="sleep">La coucher</button></div>`;
@@ -341,7 +341,7 @@ const ACT = {
   city: async () => { const v = $('#city').value.trim(), m = $('#locmsg'); if (!v) return; m.textContent = 'Recherche…'; try { const j = await getJSON(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(v)}&count=1&language=fr&format=json`), r = j.results && j.results[0]; if (!r) { m.textContent = 'Ville introuvable.'; return; } setLoc(r.latitude, r.longitude, r.name); } catch (e) { m.textContent = 'Recherche impossible pour l’instant.'; } },
   noloc: () => { G.loc = false; REAL.on = REAL.ok = false; topSig = ''; $('#sheet').hidden = true; save(); top(); }, shop: () => foodSheet('shop'), job: jobSheet, pot: startPot, dojo: () => dojoSheet(), mast: masterySheet, tabp: () => foodSheet('pantry'), tabs: () => foodSheet('shop'),
   season: () => { G.season = SEA_ORDER[(SEA_ORDER.indexOf(G.season) + 1) % 5]; REAL.on = REAL.ok && G.season === 'auto'; wx.kind = REAL.on ? REAL.kind : 'clair'; wx.t = 0; wp = []; menuSheet(); save(); }, ask: () => menuSheet(1), close: () => { $('#sheet').hidden = true; }, mute: () => { G.mute = !G.mute; menuSheet(); save(); },
-  reset: () => { try { localStorage.removeItem(KEY); } catch (e) { } for (const k in L) delete L[k]; G = { ...G, born: 0, food: 70, clean: 80, joy: 75, energy: 100, fruits: 6, coins: 15, inv: {}, known: {}, jobs: {}, sk: {}, seen: {}, recent: [], ms: undefined, wl: undefined, dd: undefined, pot: undefined, dojo: null, arena: 0 }; rpInit(); mode = 'egg'; top(); dock(); eggSheet(); },
+  reset: () => { try { localStorage.removeItem(KEY); } catch (e) { } for (const k in L) delete L[k]; G = { ...G, born: 0, food: 70, clean: 80, joy: 75, energy: 100, fruits: 6, coins: 15, inv: {}, known: {}, jobs: {}, sk: {}, seen: {}, recent: [], ms: undefined, chat: [], pname: undefined, wl: undefined, dd: undefined, pot: undefined, dojo: null, arena: 0 }; rpInit(); mode = 'egg'; top(); dock(); eggSheet(); },
   hatch: () => { if (crack) return; G.name = ($('#nm').value.trim() || 'Lumi').slice(0, 12); crack = 1; chirp(.7); $('#sheet').hidden = true; setTimeout(() => { crack = 0; G.born = Date.now(); IDS.filter(open).forEach(i => G.seen[i] = 1); mkHome(); go('home'); home.b.setPosition(V(0, .8)); home.b.setLinearVelocity(V(0, 6)); feel('happy', 'open', 2.5); burst('conf', W / 2, GY - 80, 36); fan(); setTimeout(() => toast(`${G.name} ne sait encore rien faire. Appuie sur Apprendre !`, 4500), 1400); }, calm ? 100 : 1100); },
   feed: () => foodSheet('pantry'),
   wash: () => { tool = tool === 'wash' ? null : 'wash'; if (tool) toast('Frotte-la avec l’éponge.'); dock(); },

@@ -85,3 +85,8 @@ div.sk{background:var(--wash);border-radius:20px;overflow:hidden}
 .ms{padding:8px 0;border-bottom:1px solid #eadfc9;display:grid;gap:2px}.ms>span,.plot>span{color:#75627f;font-size:13px}.sheet h3,.card h3{margin:12px 0 4px;font-size:15px}
 .plots{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:8px 0}.plot{background:#fff6e4;border-radius:14px;padding:10px;display:grid;gap:4px;text-align:center}.plot.ripe{background:#e6f6d5}.plot .em{font-size:30px}
 .duel{display:grid;grid-template-columns:1fr 1fr;gap:12px}.duel>div{display:grid;gap:2px}.hp{height:12px}.pick{margin-top:10px}
+
+#side{max-height:calc(100dvh - 190px);overflow-y:auto;padding-bottom:4px}
+.chat{display:grid;gap:6px;max-height:42vh;overflow:auto;margin:8px 0}.chat p{margin:0;padding:8px 12px;border-radius:16px;max-width:86%;line-height:1.35}.chat .l{background:#fff6e4;justify-self:start}.chat .u{background:var(--jaune);justify-self:end}
+.chatrow{display:flex;gap:8px}.chatrow input{flex:1;min-width:0}.duel button small{opacity:.6}.row.duel{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.chatrow input{padding:10px 14px;border-radius:16px;border:2px solid #e6d6bd;font:inherit;background:#fff;color:var(--ink)}
