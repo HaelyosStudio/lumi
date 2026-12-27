@@ -1,5 +1,5 @@
 /* ===== Maîtrise, potager hors ligne, dojo et arène ===== */
-const xpAt = L => 12 * (L - 1) ** 2, lvlOf = xp => Math.min(100, 1 + Math.floor(Math.sqrt((xp || 0) / 12)));
+const xpAt = L => 2 * (L - 1) ** 2, lvlOf = xp => Math.min(100, 1 + Math.floor(Math.sqrt((xp || 0) / 2)));
 const TIT = ['Débutant', 'Apprenti', 'Initié', 'Habile', 'Adroit', 'Confirmé', 'Expert', 'Virtuose', 'Maître', 'Grand maître', 'Légende'];
 const starCap = l => l >= 35 ? 3 : l >= 15 ? 2 : l >= 5 ? 1 : 0, STAR_LV = [0, 5, 15, 35];
 const WEAP = {
@@ -33,9 +33,13 @@ function checkOpen() { IDS.filter(i => open(i) && !G.seen[i]).forEach((i, j) => 
 const lvBar = k => { const l = lvl(k), a = xpAt(l), b = xpAt(l + 1), p = l >= 100 ? 100 : Math.round((xpOf(k) - a) / (b - a) * 100); return `<div class="xp"><i style="width:${p}%"></i></div>`; };
 
 /* ---- Maîtrises ---- */
+function completion() { // part du jeu terminée : niveaux de maîtrise, étoiles, arène
+  const ids = IDS.filter(open), p = [...ids.map(i => lvl(i) / 100), ...ids.map(i => stars(i) / 3), ...Object.keys(WEAP).map(k => (k in G.wl ? lvl(k) : 0) / 100), lvl('pot') / 100, lvl('arene') / 100, G.arena / 50, IDS.filter(open).length / IDS.length];
+  return Math.floor(p.reduce((a, b) => a + b, 0) / p.length * 100);
+}
 function masterySheet() {
   const row = (k, n, extra = '') => `<div class="ms"><b>${n}</b><span>Niv. ${lvl(k)} · ${TIT[Math.floor(lvl(k) / 10)]}${extra}</span>${lvBar(k)}</div>`;
-  sheet(`<div class="head"><h2>Maîtrises</h2><button class="round" data-a="close" aria-label="Fermer">${ic('croix')}</button></div><p class="mut">Plus ${esc(G.name)} pratique, plus il progresse : jusqu’au niveau 100. Les étoiles demandent un niveau (★ 5, ★★ 15, ★★★ 35) et le premier entraînement du jour donne un bonus.</p><h3>Activités</h3>${IDS.filter(open).map(i => row(i, SK[i].n)).join('')}<h3>Armes</h3>${Object.keys(WEAP).filter(k => k in G.wl).map(k => row(k, WEAP[k].n)).join('')}<h3>Vie</h3>${row('pot', 'Potager')}${row('arene', 'Arène', ` · ${G.arena}/50`)}`);
+  sheet(`<div class="head"><h2>Maîtrises</h2><button class="round" data-a="close" aria-label="Fermer">${ic('croix')}</button></div><p class="mut">Plus ${esc(G.name)} pratique, plus il progresse : jusqu’au niveau 100. Les étoiles demandent un niveau (★ 5, ★★ 15, ★★★ 35) et le premier entraînement du jour donne un bonus.</p><div class="ms"><b>Jeu terminé à ${completion()} %</b><span>${completion() >= 100 ? 'Tout est maîtrisé : ' + esc(G.name) + ' est une légende !' : 'Niveau 100 partout, 3 étoiles partout, arène vaincue.'}</span><div class="xp"><i style="width:${completion()}%"></i></div></div><h3>Activités</h3>${IDS.filter(open).map(i => row(i, SK[i].n)).join('')}<h3>Armes</h3>${Object.keys(WEAP).filter(k => k in G.wl).map(k => row(k, WEAP[k].n)).join('')}<h3>Vie</h3>${row('pot', 'Potager')}${row('arene', 'Arène', ` · ${G.arena}/50`)}`);
 }
 
 /* ---- Potager : une vraie scène, en temps réel (continue hors ligne) ---- */
@@ -77,40 +81,78 @@ function potNotice() { if (!G.pot) return; const n = potSim(); if (!n && potWant
 const TRAIT = ['', 'fast', 'poison', 'shield', 'heavy', 'poison', 'shield', 'heavy', 'fast', 'heavy'], TRN = { fast: 'Rapide', poison: 'Venimeux', shield: 'Bouclier', heavy: 'Coups lourds' };
 const TECH = { baton: 'Tourbillon', epee: 'Coup de grâce', lance: 'Percée', arc: 'Pluie de flèches', marteau: 'Séisme', fouet: 'Rafale' };
 function foe(n) { const b = n % 10 === 0; return { n: (b ? 'Chef ' : '') + FOES[(n - 1) % 10], hp: Math.round(30 * 1.07 ** (n - 1) * (b ? 1.8 : 1)), atk: 3 * 1.065 ** (n - 1) * (b ? 1.4 : 1), def: (n - 1) * .25, boss: b, trait: TRAIT[(n - 1) % 10] }; }
+/* Combat physique (planck) : Lumi et l'adversaire sont de vrais corps ; l'arme est un corps articulé,
+   les dégâts viennent de la vitesse d'impact, les coups repoussent selon la masse. */
+const WGEO = { baton: { L: 1, m: .5, v: 12 }, epee: { L: 1.2, m: .6, v: 12 }, lance: { L: 1.9, m: .8, v: 7 }, arc: { L: 0, m: 0, v: 0 }, marteau: { L: 1.1, m: 1.6, v: 7 }, fouet: { L: 1.8, m: .3, v: 8 } }, HITV = 11;
 function fightInit(w, tac, wl, ar, n, tr = 1, fr = 0) {
-  const W = WEAP[w], e = foe(n), t = TACT[tac], tech = 1 + (wl >= 25 ? .1 : 0) + (wl >= 50 ? .15 : 0) + (wl >= 75 ? .2 : 0), hp = 50 + 4 * wl + 3 * ar;
-  return { w, t: 0, k: 0, res: null, evs: [], fr, used: 0, tkind: 'n', me: { hp, max: hp, atk: W.d * (1 + wl * .12) * tech * t[1] * tr, iv: W.s, cd: W.s, crit: .05 + wl * .004 + (w === 'epee' ? .05 : 0), take: t[2] * (w === 'baton' ? .85 : 1), elan: 0, guard: 0, pg: 0, gcd: 0, dodge: 0, dcd: 0, hcd: 0, poison: 0, auto: Math.min(.4, wl / 250) }, en: { ...e, max: e.hp, cd: 1.3, tel: 0, stun: 0, brk: 0, rage: 0, iv: e.trait === 'fast' ? .8 : 1.3 } };
+  const W = WEAP[w], e = foe(n), t = TACT[tac], G2 = WGEO[w], tech = 1 + (wl >= 25 ? .1 : 0) + (wl >= 50 ? .15 : 0) + (wl >= 75 ? .2 : 0), hp = 50 + 4 * wl + 3 * ar, k = e.boss ? 1.45 : 1;
+  const wd = new P.World({ gravity: V(0, -10) }), g = wd.createBody(); g.createFixture({ shape: new P.Edge(V(-9, 0), V(9, 0)), friction: .9 }); g.createFixture({ shape: new P.Edge(V(-5.6, 0), V(-5.6, 6)) }); g.createFixture({ shape: new P.Edge(V(5.6, 0), V(5.6, 6)) });
+  const mb = wd.createDynamicBody({ position: V(-2.2, .5), fixedRotation: true, linearDamping: 1.2 }); mb.createFixture({ shape: new P.Circle(.5), density: 1.2, friction: .1, filterGroupIndex: -1, userData: 'm' });
+  const eb = wd.createDynamicBody({ position: V(2.4, .5 * k), fixedRotation: true, linearDamping: 1.2 }), re = .5 * k; eb.createFixture({ shape: new P.Circle(re), density: 1.2 * (e.trait === 'heavy' ? 1.7 : 1) * (e.boss ? 1.6 : 1), friction: .1, filterCategoryBits: 4, userData: 'e' });
+  let wb = null, jt = null;
+  if (G2.L) { const A = 1.5, ax = V(-1.85, .7); wb = wd.createDynamicBody({ position: V(ax.x + Math.cos(A) * G2.L / 2, ax.y + Math.sin(A) * G2.L / 2), angle: A, bullet: true }); wb.createFixture({ shape: new P.Box(G2.L / 2, .1), density: G2.m / (G2.L * .2), filterCategoryBits: 2, filterMaskBits: 4, userData: 'w' });
+    if (w === 'marteau') wb.createFixture({ shape: new P.Box(.22, .3, V(G2.L / 2, 0), 0), density: 3, filterCategoryBits: 2, filterMaskBits: 4, userData: 'w' });
+    jt = wd.createJoint(new P.RevoluteJoint({ enableMotor: true, maxMotorTorque: 400, motorSpeed: 0, enableLimit: true, lowerAngle: -1.85, upperAngle: 0 }, mb, wb, ax)); }
+  const s = { w, wd, mb, eb, wb, jt, G2, re, k, t: 0, k0: 0, res: null, evs: [], fr, used: 0, tkind: 'n', sw: 0, swT: 0, swHit: false, swMult: 1, isTech: false, qn: 0, qm: 1, qpierce: 0, qT: 0, lg: 0, lh: true, arrows: [], dead: [], pend: [], tac, r: Math.random,
+    me: { hp, max: hp, atk: W.d * (1 + wl * .12) * tech * t[1] * tr, iv: W.s, cd: W.s, crit: .05 + wl * .004 + (w === 'epee' ? .05 : 0), take: t[2] * (w === 'baton' ? .85 : 1), elan: 0, guard: 0, pg: 0, gcd: 0, dodge: 0, dcd: 0, hcd: 0, poison: 0, auto: Math.min(.4, wl / 250), kb: 0, x: -2.2, y: .5 },
+    en: { ...e, max: e.hp, cd: 1.3, tel: 0, stun: 0, brk: 0, rage: 0, iv: e.trait === 'fast' ? .8 : 1.3, x: 2.4, y: .5 * k, kb: 0 } };
+  s.k = 0; s.k0 = 0; s.wa = 1.5;
+  const hitE = (f, o) => { // arme ou flèche contre l'adversaire
+    if (s.res || s.me.hp <= 0) return; const m = s.me, e2 = s.en, isA = f.getUserData() === 'a'; if (!isA && (s.sw !== 1 || s.swHit)) return; const body = f.getBody(), wm = c => c; const p = body.getWorldCenter();
+    let v; if (isA) v = Math.hypot(body.getLinearVelocity().x - eb.getLinearVelocity().x, body.getLinearVelocity().y - eb.getLinearVelocity().y); else { const tip = body.getWorldPoint(V(G2.L, 0)), vt = body.getLinearVelocityFromWorldPoint(tip); v = Math.hypot(vt.x - eb.getLinearVelocity().x, vt.y - eb.getLinearVelocity().y); }
+    const sf = clamp(v / HITV, .55, 1.5), tc = s.isTech && !isA || (isA && f.tech), mult = isA ? (f.tech ? 1.2 : 1) : s.swMult, sh = e2.trait === 'shield' && e2.brk <= 0, pierce = w === 'lance' || (isA ? f.pierce : s.qpierce) ? 0 : 1;
+    let d = Math.max(1, m.atk * mult * sf - e2.def * (w === 'lance' ? 0 : w === 'arc' ? .6 : .5 + .5 * (tc ? 0 : 1)) * 1) * (sh && !tc ? .5 : 1), c = !tc && s.r() < m.crit; if (c) d *= 2; if (w === 'fouet' && !tc && s.k % 4 === 0) d *= 2;
+    if (!isA) s.swHit = true; e2.hp -= d; m.elan = Math.min(100, m.elan + (c ? 10 : 6)); e2.brk = tc ? 5 : e2.brk; s.evs.push({ t: tc ? 'tech' : c ? 'crit' : sh ? 'shield' : 'hit', d: Math.round(d) });
+    const em = eb.getMass(); eb.applyLinearImpulse(V(em * (2.2 + 2.6 * sf) * (tc ? 1.6 : 1) * (w === 'marteau' ? 1.5 : 1), em * 1.2), eb.getWorldCenter()); e2.kb = .3 + (tc ? .15 : 0);
+    if (tc && w === 'marteau') e2.stun = 2; if (tc && w === 'baton' && s.qn === 0) m.hp = Math.min(m.max, m.hp + m.max * .15); if (isA) s.dead.push(body);
+    if (e2.hp <= 0) { e2.hp = 0; s.res = 'win'; } };
+  const hitM = () => { // l'adversaire percute Lumi
+    const m = s.me, e2 = s.en; if (s.res || s.lh || s.lg <= 0) return; s.lh = true; const heavy = s.tkind === 'h';
+    if (m.dodge > 0) { m.elan = Math.min(100, m.elan + 10); s.evs.push({ t: 'dodge' }); return; }
+    const v = Math.hypot(eb.getLinearVelocity().x - mb.getLinearVelocity().x, eb.getLinearVelocity().y - mb.getLinearVelocity().y), sf = clamp(v / 6.5, .6, 1.5); let d = e2.atk * m.take * (heavy ? 2 : 1) * sf; const em = eb.getMass(), mm = mb.getMass();
+    if (m.guard > 0 && !heavy) { if (m.pg > 0) { m.elan = Math.min(100, m.elan + 25); e2.stun = 1.2; e2.brk = 5; e2.kb = .5; const cd = m.atk * 2; e2.hp -= cd; eb.setLinearVelocity(V(0, 0)); eb.applyLinearImpulse(V(em * 5, em * 2), eb.getWorldCenter()); s.evs.push({ t: 'parry', d: Math.round(cd) }); if (e2.hp <= 0) { e2.hp = 0; s.res = 'win'; } return; } d *= .2; s.evs.push({ t: 'block' }); eb.applyLinearImpulse(V(em * 2.5, em), eb.getWorldCenter()); e2.kb = .3; }
+    else if (s.r() < m.auto) { d *= .5; s.evs.push({ t: 'block' }); }
+    mb.applyLinearImpulse(V(-mm * (heavy ? 5 : 3), mm * 1.5), mb.getWorldCenter()); m.kb = .3; m.hp -= Math.max(1, d); s.evs.push({ t: 'hurt', d: Math.round(Math.max(1, d)) }); if (e2.trait === 'poison' || (e2.boss && s.r() < .3)) m.poison = 4; if (m.hp <= 0) { m.hp = 0; s.res = 'lose'; } };
+  wd.on('begin-contact', c => { const A = c.getFixtureA(), B = c.getFixtureB(), a = A.getUserData(), b = B.getUserData(); const ws = a === 'w' || a === 'a' ? A : b === 'w' || b === 'a' ? B : null; if (ws && (a === 'e' || b === 'e')) hitE(ws); else if ((a === 'm' && b === 'e') || (a === 'e' && b === 'm')) hitM(); });
+  wd.on('pre-solve', c => { const a = c.getFixtureA().getUserData(), b = c.getFixtureB().getUserData(); if (s.me.dodge > 0 && ((a === 'm' && b === 'e') || (a === 'e' && b === 'm'))) c.setEnabled(false); });
+  return s;
+}
+function fightSwing(s) { // lance un coup (corps articulé) ou une flèche
+  const m = s.me, W = s.w; if (s.qn > 0) { s.swMult = s.qm; s.isTech = true; s.qn--; } else { s.swMult = 1; s.isTech = false; } s.k++; s.swHit = false; s.sw = 1; s.swT = 0;
+  if (W === 'arc') { const b = s.wd.createDynamicBody({ position: V(s.mb.getPosition().x + .6, .75), bullet: true, linearVelocity: V(13, 2.6), angularDamping: 2 }); b.createFixture({ shape: new P.Box(.28, .04), density: .6, filterCategoryBits: 2, filterMaskBits: 4, userData: 'a' }); b.getFixtureList().tech = s.isTech; b.getFixtureList().pierce = 0; s.arrows.push(b); } else s.jt.setMotorSpeed(-s.G2.v);
 }
 function fightOrder(s, k) {
   const m = s.me, e = s.en; if (s.res) return false;
   if (k === 'parry' && m.gcd <= 0) { m.guard = .5; m.pg = .25; m.gcd = 1.3; return true; }
-  if (k === 'dodge' && m.dcd <= 0) { m.dodge = .4; m.dcd = 1.2; return true; }
+  if (k === 'dodge' && m.dcd <= 0) { m.dodge = .4; m.dcd = 1.2; m.kb = .4; s.mb.setLinearVelocity(V(-3.4, 4.6)); return true; }
   if (k === 'heal' && m.hcd <= 0 && s.fr - s.used > 0) { s.used++; const h = Math.round(m.max * .35); m.hp = Math.min(m.max, m.hp + h); m.poison = 0; m.hcd = 4; s.evs.push({ t: 'heal', d: h }); return true; }
   if (k === 'tech' && m.elan >= 50) {
-    m.elan -= 50; const W = s.w; let d = m.atk * 3, n = 1; if (W === 'lance') d = m.atk * 3.4; if (W === 'fouet') { d = m.atk * 1; n = 4; } if (W === 'arc') { d = m.atk * 1.2; n = 3; } if (W === 'epee') d = m.atk * 2.2 * 2; if (W === 'marteau') d = m.atk * 3.2;
-    const df = W === 'lance' ? 0 : e.def * .5, dd = Math.max(1, d - df); for (let i = 0; i < n; i++) e.hp -= dd; e.brk = 5;
-    if (W === 'marteau') e.stun = 2; if (W === 'baton') m.hp = Math.min(m.max, m.hp + m.max * .15); s.evs.push({ t: 'tech', d: Math.round(dd * n) });
-    if (e.hp <= 0) { e.hp = 0; s.res = 'win'; } return true;
+    m.elan -= 50; const W = s.w; let n = 1, mu = 3; if (W === 'lance') mu = 3.4; if (W === 'fouet') { n = 4; mu = 1; } if (W === 'arc') { n = 3; mu = 1.2; } if (W === 'epee') { n = 2; mu = 2.2; } if (W === 'marteau') mu = 3.2;
+    s.qn = n; s.qm = mu; s.qpierce = W === 'lance' ? 1 : 0; s.qT = 0; s.mb.applyLinearImpulse(V(s.mb.getMass() * 6, 0), s.mb.getWorldCenter()); m.kb = .25; s.tflash = 1; return true;
   }
   return false;
 }
 function fightStep(s, dt, r = Math.random) {
-  if (s.res) return; s.t += dt; const m = s.me, e = s.en; s.evs = []; s.ev = null;
-  for (const k of ['guard', 'pg', 'gcd', 'dodge', 'dcd', 'hcd']) m[k] = Math.max(0, m[k] - dt); e.brk = Math.max(0, e.brk - dt);
+  if (s.res) return; s.t += dt; s.r = r; const m = s.me, e = s.en, mb = s.mb, eb = s.eb; s.evs = []; s.ev = null;
+  for (const k of ['guard', 'pg', 'gcd', 'dodge', 'dcd', 'hcd', 'kb']) m[k] = Math.max(0, m[k] - dt); e.brk = Math.max(0, e.brk - dt); e.kb = Math.max(0, e.kb - dt); s.lg = Math.max(0, s.lg - dt);
   if (m.poison > 0) { m.poison -= dt; m.hp -= m.max * .02 * dt; if (m.hp <= 0) { m.hp = 0; s.res = 'lose'; return; } }
   if (!e.rage && e.boss && e.hp < e.max * .5) { e.rage = 1; e.atk *= 1.25; e.iv *= .8; s.evs.push({ t: 'rage' }); }
-  m.cd -= dt; if (m.cd <= 0) { m.cd += m.iv; s.k++; const sh = e.trait === 'shield' && e.brk <= 0; let d = Math.max(1, m.atk - e.def * (s.w === 'lance' ? .75 : s.w === 'arc' ? .6 : 1)) * (sh ? .5 : 1), c = r() < m.crit; if (c) d *= 2; if (s.w === 'fouet' && s.k % 4 === 0) d *= 2; e.hp -= d; m.elan = Math.min(100, m.elan + (c ? 10 : 6)); s.evs.push({ t: c ? 'crit' : sh ? 'shield' : 'hit', d: Math.round(d) }); if (s.w === 'marteau' && r() < .25) e.stun = Math.max(e.stun, 1); if (e.hp <= 0) { e.hp = 0; s.res = 'win'; return; } }
-  if (e.stun > 0) { e.stun -= dt; return; }
-  if (e.tel > 0) {
-    e.tel -= dt; if (e.tel <= 0) {
-      const heavy = s.tkind === 'h'; let d = e.atk * m.take * (heavy ? 2 : 1); e.cd = e.iv;
-      if (m.dodge > 0) { m.elan = Math.min(100, m.elan + 10); s.evs.push({ t: 'dodge' }); return; }
-      if (m.guard > 0 && !heavy) { if (m.pg > 0) { m.elan = Math.min(100, m.elan + 25); e.stun = 1.2; e.brk = 5; const c = m.atk * 2; e.hp -= c; s.evs.push({ t: 'parry', d: Math.round(c) }); if (e.hp <= 0) { e.hp = 0; s.res = 'win'; } return; } d *= .2; s.evs.push({ t: 'block' }); }
-      else if (r() < m.auto) { d *= .5; s.evs.push({ t: 'block' }); }
-      m.hp -= Math.max(1, d); s.evs.push({ t: 'hurt', d: Math.round(Math.max(1, d)) }); if (e.trait === 'poison' || (e.boss && r() < .3)) m.poison = 4; if (m.hp <= 0) { m.hp = 0; s.res = 'lose'; }
-    }
-  } else { e.cd -= dt; if (e.cd <= 0) { const h = (e.trait === 'heavy' && r() < .5) || (e.boss && r() < .3); s.tkind = h ? 'h' : 'n'; e.tel = h ? 1.1 : .8; s.evs.push({ t: 'tel', h }); } }
-  const q = s.evs.find(v => v.t === 'hit' || v.t === 'crit'); if (q) { s.ev = q.t; s.dmg = q.d; }
+  const mp = mb.getPosition(), ep = eb.getPosition(), gap = ep.x - mp.x, G2 = s.G2, reach = s.w === 'arc' ? 5 : .4 + G2.L + s.re;
+  // Lumi : se place à bonne distance et frappe quand l'adversaire est à portée
+  m.cd -= dt; const vm = mb.getLinearVelocity();
+  if (!m.kb) { const dg = reach * .88 * (s.tac === 'att' ? .9 : s.tac === 'def' ? 1.12 : 1) + (s.w === 'arc' ? -1.2 : 0), want = clamp((gap - dg) * 3, -3, 3.4) * (s.sw === 1 && s.w !== 'arc' ? .3 : 1); mb.setLinearVelocity(V(vm.x + (want - vm.x) * Math.min(1, dt * 9), vm.y)); }
+  if (s.sw === 0 && (s.qn > 0 ? (s.qT -= dt) <= 0 : m.cd <= 0) && gap <= reach + .25) { if (s.qn <= 0) m.cd += m.iv; else s.qT = .08; fightSwing(s); }
+  if (s.sw > 0) { s.swT += dt; if (s.w === 'arc') { if (s.swT > .18) { s.sw = 0; } } else { const a = s.jt.getJointAngle(); if (s.sw === 1 && (a <= -1.8 || s.swT > .4)) { s.sw = 2; s.jt.setMotorSpeed(s.G2.v * .5); } else if (s.sw === 2 && (a >= -.05 || s.swT > 1.2)) { s.sw = 0; s.jt.setMotorSpeed(0); } } }
+  // adversaire
+  if (e.stun > 0) e.stun -= dt;
+  else if (e.tel > 0) { e.tel -= dt; if (!e.kb) eb.setLinearVelocity(V(.7, eb.getLinearVelocity().y)); if (e.tel <= 0) { const h = s.tkind === 'h', sp = (e.trait === 'fast' ? 1.25 : 1) * (e.rage ? 1.1 : 1); s.lg = h ? .5 : .34; s.lh = false; e.cd = e.iv; eb.setLinearVelocity(V(-(h ? 6.2 : 7) * sp, h ? 5.6 : 0)); } }
+  else if (s.lg <= 0) { e.cd -= dt; if (!e.kb) { const want = gap > 2.9 ? -1.7 : gap < 1.7 ? 1.4 : 0, v = eb.getLinearVelocity(); eb.setLinearVelocity(V(v.x + (want - v.x) * Math.min(1, dt * 6), v.y)); } if (e.cd <= 0 && gap < 3.1 && !e.kb) { const h = (e.trait === 'heavy' && r() < .5) || (e.boss && r() < .3); s.tkind = h ? 'h' : 'n'; e.tel = h ? 1.1 : .8; s.evs.push({ t: 'tel', h }); } }
+  s.wd.step(dt, 8, 3);
+  for (const b of s.dead) { s.wd.destroyBody(b); s.arrows = s.arrows.filter(a => a !== b); } s.dead = [];
+  for (const b of s.arrows.slice()) { const p = b.getPosition(); if (p.y < -.2 || p.x > 6 || p.x < -6) { s.wd.destroyBody(b); s.arrows = s.arrows.filter(a => a !== b); } else b.setAngle(Math.atan2(b.getLinearVelocity().y, b.getLinearVelocity().x)); }
+  const np = mb.getPosition(), ne = eb.getPosition(); m.x = np.x; m.y = np.y; e.x = ne.x; e.y = ne.y; s.wa = s.wb ? s.wb.getAngle() : 0;
+  if (e.hp <= 0 && !s.res) { e.hp = 0; s.res = 'win'; } if (m.hp <= 0 && !s.res) { m.hp = 0; s.res = 'lose'; }
+  const q = s.evs.find(v => v.t === 'hit' || v.t === 'crit' || v.t === 'tech'); if (q) { s.ev = q.t; s.dmg = q.d; }
 }
 if (typeof module !== 'undefined') module.exports = { foe, fightInit, fightStep, fightOrder, WEAP, lvlOf, xpAt };
 
@@ -126,7 +168,7 @@ function dojoSheet() {
     b = run + Object.entries(WEAP).map(([k, W]) => k in G.wl ? `<div class="ms"><b>${W.n}</b><span>Niv. ${lvl(k)} · ${W.x}</span>${lvBar(k)}<div class="row"><button class="go" data-r="dlearn:${k}">Apprendre en direct</button>${DUR.map(([m, t]) => `<button data-r="dtr:${k}:${m}" ${d ? 'disabled' : ''}>${t}</button>`).join('')}</div></div>` : `<div class="ms"><b>${W.n}</b><span>${W.x}</span><button class="buy ${G.coins >= W.p ? 'sun' : ''}" data-r="dbuy:${k}" ${G.coins >= W.p ? '' : 'disabled'}>Acheter · ${W.p} ${ic('piece')}</button></div>`).join('');
   } else {
     const n = Math.min(50, G.arena + 1), f = foe(n);
-    b = `<p class="mut">Adversaire ${n}/50 : <b>${f.n}</b>${f.boss ? ' (chef !)' : ''}. Niveau d’arène ${lvl('arene')}. Plus ${esc(G.name)} a bien appris son arme, plus il frappe fort.</p><div class="row">${Object.keys(G.wl).map(k => `<button data-r="dw:${k}" class="${G.wpn === k ? 'on' : ''}">${WEAP[k].n} ${lvl(k)}</button>`).join('')}</div><div class="row">${Object.entries(TACT).map(([k, t]) => `<button data-r="dtac:${k}" class="${G.tac === k ? 'on' : ''}">${t[0]}</button>`).join('')}</div><button class="go" data-r="fight" ${G.arena >= 50 ? 'disabled' : ''}>${G.arena >= 50 ? 'Arène vaincue !' : 'Combattre'}</button>`;
+    b = `<p class="mut">Adversaire ${n}/50 : <b>${f.n}</b>${f.boss ? ' (chef !)' : ''}. Niveau d’arène ${lvl('arene')}. Plus ${esc(G.name)} a bien appris son arme, plus il frappe fort.</p><div class="row">${Object.keys(G.wl).map(k => `<button data-r="dw:${k}" class="${G.wpn === k ? 'on' : ''}">${WEAP[k].n} ${lvl(k)}</button>`).join('')}</div><div class="row">${Object.entries(TACT).map(([k, t]) => `<button data-r="dtac:${k}" class="${G.tac === k ? 'on' : ''}">${t[0]}</button>`).join('')}</div><button class="go" data-r="fight" >${G.arena >= 50 ? 'Arène vaincue ! Revanche (entraînement)' : 'Combattre'}</button>`;
   }
   sheet(`<div class="head"><h2>Dojo et arène</h2><span class="coin">${ic('piece')}<b>${G.coins}</b></span><button class="round" data-a="close" aria-label="Fermer">${ic('croix')}</button></div>${tabs}${b}`);
 }
@@ -134,7 +176,7 @@ function startDojo(w, m) { startScene('w_' + w, 'dojo'); mk(brain(cur).m.slice()
 function dojoHtml() { const d = G.dojo; return `<div class="head"><b>${WEAP[wk(cur)].n} · niveau ${lvl(cur)}</b></div>${lvBar(cur)}<p class="mut" id="dj">${d && d.w === wk(cur) ? (dojoDone() ? 'Séance terminée !' : 'Séance : ' + fmtDur(d.t1 - Date.now())) : 'Lumi s’exerce avec ce qu’il a appris.'}</p>${d && d.w === wk(cur) && dojoDone() ? `<button class="sun" data-r="dcol">Récupérer +${d.xp} XP</button>` : ''}`; }
 function startFight() {
   if (G.energy < 8) { toast(`${G.name} est trop fatigué pour combattre.`); return; } if (G.food < 10) { toast(`${G.name} a trop faim pour combattre.`); return; }
-  const n = Math.min(50, G.arena + 1), w = G.wpn; G.energy -= 8; G.food -= 6; startScene('duel', 'duel');
+  const n = G.arena >= 50 ? 50 : G.arena + 1, w = G.wpn; G.energy -= 8; G.food -= 6; startScene('duel', 'duel');
   env = new ENVS.duel(1, { w, tac: G.tac, wl: lvl(w), ar: lvl('arene'), n, tr: 1 + clamp(best('w_' + w) / 20, 0, 1) * .25, fr: G.fruits }); env.live = true; act = () => []; panel(); top();
 }
 function duelHtml() { const s = env.s, f = s.en; return `<div class="head"><b>${f.n}${f.trait ? ' · ' + TRN[f.trait] : ''}</b></div><div class="row duel"><button data-r="o:parry" id="o-parry">Parer <small>(1)</small></button><button data-r="o:dodge" id="o-dodge">Esquiver <small>(2)</small></button><button data-r="o:tech" id="o-tech">${TECH[G.wpn]} <small>(3)</small></button><button data-r="o:heal" id="o-heal">Soin <small>(4)</small></button></div><p class="mut">${f.trait === 'heavy' ? 'Les coups lourds (!!) ne se parent pas : esquive-les. ' : ''}Pare quand le « ! » est presque fini pour une parade parfaite. L'élan monte à chaque coup.</p>`; }
@@ -144,7 +186,7 @@ function duelTick() { if (phase !== 'duel' || !env || !env.s) return; const m = 
 function duelOrder(k) { if (phase === 'duel' && env && env.order) env.order(k); duelTick(); }
 function duelEnd() {
   const s = env.s, n = env.num, win = s.res === 'win', w = G.wpn; let c = 0; G.fruits = Math.max(0, G.fruits - s.used);
-  if (win) { c = (4 + 2 * n) * (n % 10 ? 1 : 2); G.coins += c; G.arena = Math.max(G.arena, n); addXp(w, 20 + 4 * n); addXp('arene', 15 + 3 * n); G.joy = clamp(G.joy + 6, 0, 100); fan(); } else { addXp(w, 5); G.joy = clamp(G.joy - 3, 0, 100); }
+  if (win) { c = (4 + 2 * n) * (n % 10 ? 1 : 2); if (n <= G.arena) c = Math.round(c / 4); G.coins += c; G.arena = Math.max(G.arena, n); addXp(w, 20 + 4 * n); addXp('arene', 40 + 8 * n); G.joy = clamp(G.joy + 6, 0, 100); fan(); } else { addXp(w, 5); G.joy = clamp(G.joy - 3, 0, 100); }
   phase = ''; go('home'); dojoTab = 'arena'; sheet(`<div class="head"><h2>${win ? 'Victoire !' : 'Défaite…'}</h2></div><p>${win ? `+${c} pièces. Prochain adversaire : ${foe(Math.min(50, G.arena + 1)).n}.` : 'Entraîne encore ton arme ou change de tactique.'}</p><button class="go" data-r="dojo">Continuer</button>`); top(); save();
 }
 const RPG = {
@@ -154,7 +196,7 @@ const RPG = {
   dt: t => { dojoTab = t; dojoSheet(); }, dw: k => { G.wpn = k; dojoSheet(); }, dtac: k => { G.tac = k; dojoSheet(); }, dojo: () => { if (mode === 'train') { phase = ''; go('home'); } dojoSheet(); }, fight: startFight,
   dlearn: k => startSkill('w_' + k), dwatch: () => startDojo(G.dojo.w),
   dbuy: k => { if (G.coins < WEAP[k].p) return; G.coins -= WEAP[k].p; G.wl[k] = 0; chirp(1.1); dojoSheet(); top(); save(); },
-  dtr: (k, m) => { if (G.dojo) return; if (G.energy < 10 || G.food < 12) { toast(`${G.name} est trop fatigué ou a faim.`); return; } G.energy -= 10; G.food -= 10; G.dojo = { w: k, t1: Date.now() + m * 6e4, xp: Math.round(m * 8) }; save(); startDojo(k); },
+  dtr: (k, m) => { if (G.dojo) return; if (G.energy < 10 || G.food < 12) { toast(`${G.name} est trop fatigué ou a faim.`); return; } G.energy -= 10; G.food -= 10; G.dojo = { w: k, t1: Date.now() + m * 6e4, xp: Math.round(m * 14) }; save(); startDojo(k); },
   dcol: () => { const d = G.dojo; if (!d || !dojoDone()) return; G.dojo = null; addXp(d.w, d.xp); chirp(1.2); burst('conf', W / 2, H * .4, 24); if (mode === 'train') { phase = ''; go('home'); } dojoSheet(); top(); save(); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('button[data-r]'); if (!b) return; const [a, ...r] = b.dataset.r.split(':'); if (RPG[a]) RPG[a](...r); });
@@ -251,7 +293,7 @@ function finishWork() {
   const w = G.wk || { id: cur, t: 0, ct: -1, e: JOBS[cur].e }, id = w.id, sc = env.score, tg = tierTarget(id, w.t), ok = sc >= tg, a = rank(id), l = brain(id); l.pop = l.env = null; genDone = 0; ev2 = null; G.jobs[id] = (G.jobs[id] || 0) + 1; const b = rank(id);
   const base = pay(id, sc); G.js = ok ? G.js + 1 : 0; const sb = ok ? Math.min(.5, .1 * (G.js - 1)) : 0, wage = ok ? Math.round(base * TIERS[w.t][1] * (1 + sb)) : Math.round(base * .35);
   let bonus = 0; const c = w.ct >= 0 ? G.ct.l[w.ct] : null; if (c && ok && !c.done) { c.done = 1; bonus = ctReward(id, w.t); } const prime = b > a ? 20 * b : 0, tot = wage + bonus + prime, xp = Math.round(12 * (1 + w.t) * (ok ? 1 : .5));
-  phase = ''; G.wk = null; G.coins += tot; G.energy = Math.max(0, G.energy - w.e); G.food = Math.max(0, G.food - 6); G.clean = Math.max(0, G.clean - 4); G.joy = clamp(G.joy + (ok ? 4 : -2), 0, 100); addXp(id, xp); go('home'); if (ok) { chirp(1.2); burst('conf', W / 2, H * .4, 26); } if (b > a) setTimeout(fan, 600);
+  phase = ''; G.wk = null; G.coins += tot; G.energy = Math.max(0, G.energy - w.e); G.food = Math.max(0, G.food - 6); G.clean = Math.max(0, G.clean - 4); G.joy = clamp(G.joy + (ok ? 4 : -2), 0, 100); addXp(id, xp * 2); go('home'); if (ok) { chirp(1.2); burst('conf', W / 2, H * .4, 26); } if (b > a) setTimeout(fan, 600);
   sheet(`<div class="head"><h2>${JOBS[id].n}</h2><button class="round" data-a="close" aria-label="Fermer">${ic('croix')}</button></div><p><b>${ok ? 'Objectif atteint !' : 'Objectif manqué…'}</b> ${fmt(sc)}${unit(id, sc)} pour ${fmt(tg)} demandés (${TIERS[w.t][0]}).</p><div class="ms"><span>Salaire${ok ? ' × ' + TIERS[w.t][1] : ' réduit'} : <b>${wage}</b></span>${sb ? `<span>Série de ${G.js} : <b>+${Math.round(sb * 100)} %</b> inclus</span>` : ok ? '' : '<span>Série perdue.</span>'}${bonus ? `<span>Contrat du jour : <b>+${bonus}</b></span>` : ''}${prime ? `<span>Promotion ${RANKS[b][0]} : <b>+${prime}</b></span>` : ''}<span>XP de maîtrise : <b>+${xp}</b></span></div><p><b>Total : +${tot} pièces</b></p><div class="row"><button class="go" data-r="job:${id}:${w.t}">Rejouer</button><button data-a="close">Fermer</button></div>`); save();
 }
 Object.assign(RPG, { job: (id, t) => startWork(id, +t), ct: i => { const c = G.ct.l[i]; if (c && !c.done) startWork(c.id, c.t, +i); } });

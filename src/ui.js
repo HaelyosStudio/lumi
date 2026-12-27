@@ -20,14 +20,14 @@ Object.assign(SK, {
   fish: { n: 'Pêcher', u: ' poissons', st: [6, 14, 24], need: 4, but: 'Attraper des poissons : l’hameçon doit rester calme près d’eux.', show: 'Gauche et droite déplacent la canne. Maintiens la touche du bas pour descendre la ligne, relâche pour la remonter.', pads: [['l', '', '←', 'g'], ['r', '', '→', 'd'], ['a', 'Descendre', 'Espace', 'bas']], act: k => [(k.r ? 1 : 0) - (k.l ? 1 : 0), k.a ? 1 : -1] },
   swing: { n: 'Balançoire', u: ' m', st: [3, 5, 7], need: 6, but: 'Se balancer de plus en plus haut, puis lâcher pour voler le plus loin.', show: 'Étire les jambes quand tu descends, plie-les quand tu montes. Lâche au bon moment !', pads: [['l', 'Plier', '←', 'g'], ['r', 'Étirer', '→', 'd'], ['a', 'Lâcher', 'Espace', 'haut']], act: k => [(k.r ? 1 : 0) - (k.l ? 1 : 0), k.a ? 1 : -1] },
   xylo: { n: 'Xylophone', u: ' notes', st: [2, 4, 5], need: 8, but: 'Faire tomber la bille sur la note indiquée, malgré le vent.', show: 'Déplace le nuage au-dessus de la lame marquée, puis lâche la bille. Le vent la pousse !', pads: [['l', '', '←', 'g'], ['r', '', '→', 'd'], ['a', 'Lâcher', 'Espace', 'bas']], act: k => [(k.r ? 1 : 0) - (k.l ? 1 : 0), k.a ? 1 : -1] },
-  rocket: { n: 'Fusée', u: ' atterrissages', st: [1, 2, 3], need: 10, but: 'Se poser en douceur sur la plateforme, trois fois de suite.', show: 'Appuie pour allumer le moteur, incline avec gauche et droite. Doucement à l’arrivée !', pads: [['l', '', '←', 'g'], ['r', '', '→', 'd'], ['a', 'Moteur', 'Espace', 'haut']], act: k => [k.a ? 1 : -1, (k.r ? 1 : 0) - (k.l ? 1 : 0)] },
+  rocket: { n: 'Fusée', u: ' atterrissages', st: [1, 2, 2.7], need: 10, but: 'Se poser en douceur sur la plateforme, trois fois de suite.', show: 'Appuie pour allumer le moteur, incline avec gauche et droite. Doucement à l’arrivée !', pads: [['l', '', '←', 'g'], ['r', '', '→', 'd'], ['a', 'Moteur', 'Espace', 'haut']], act: k => [k.a ? 1 : -1, (k.r ? 1 : 0) - (k.l ? 1 : 0)] },
   bridge: { n: 'Pont', u: ' pts', st: [6, 10.5, 12], need: 12, but: 'Faire traverser la rivière à la bille lourde avec le moins de matériaux.', show: 'Place les piliers et règle la solidité, puis essaie.' }
 });
 Object.assign(SK, {
   crepe: { n: 'Crêpes', u: ' crêpes', st: [2, 4, 5.5], need: 6, but: 'Lancer la crêpe, la retourner et la rattraper dans la poêle, six fois.', show: 'Déplace la poêle sous la crêpe. Appuie sur Lancer pour la faire sauter !', pads: [['l', '', '←', 'g'], ['r', '', '→', 'd'], ['a', 'Lancer', 'Espace', 'haut']], act: k => [(k.r ? 1 : 0) - (k.l ? 1 : 0), k.a ? .1 : -1] },
   garden: { n: 'Arrosage', u: ' pts', st: [3, 5.5, 8], need: 7, but: 'Arroser les fleurs qui ont soif, sans gaspiller l’eau.', show: 'Place l’arrosoir au-dessus d’une fleur assoiffée et maintiens Arroser.', pads: [['l', '', '←', 'g'], ['r', '', '→', 'd'], ['a', 'Arroser', 'Espace', 'bas']], act: k => [(k.r ? 1 : 0) - (k.l ? 1 : 0), k.a ? 1 : -1] },
   juggle: { n: 'Jonglage', u: ' pts', st: [8, 16, 24], need: 9, but: 'Garder la balle en l’air à la hauteur de l’étoile.', show: 'Suis la balle avec le plateau et frappe-la au bon moment.', pads: [['l', '', '←', 'g'], ['r', '', '→', 'd'], ['a', 'Frapper', 'Espace', 'haut']], act: k => [(k.r ? 1 : 0) - (k.l ? 1 : 0), k.a ? 1 : 0] },
-  mail: { n: 'Courrier', u: ' lettres', st: [1, 2.5, 4], need: 10, but: 'Lancer chaque lettre dans la boîte, malgré le vent.', show: 'Maintiens Doux ou Fort et Haut avant le lancer : il part tout seul.', pads: [['l', 'Doux', '←', 'g'], ['r', 'Fort', '→', 'd'], ['a', 'Haut', 'Espace', 'haut']], act: k => [(k.r ? 1 : 0) - (k.l ? 1 : 0), k.a ? 1 : -.3] },
+  mail: { n: 'Courrier', u: ' lettres', st: [1, 2, 3.5], need: 10, but: 'Lancer chaque lettre dans la boîte, malgré le vent.', show: 'Maintiens Doux ou Fort et Haut avant le lancer : il part tout seul.', pads: [['l', 'Doux', '←', 'g'], ['r', 'Fort', '→', 'd'], ['a', 'Haut', 'Espace', 'haut']], act: k => [(k.r ? 1 : 0) - (k.l ? 1 : 0), k.a ? 1 : -.3] },
   fire: { n: 'Pompier', u: ' flammes', st: [1, 2, 3], need: 11, but: 'Éteindre les flammes avec la lance, sans vider le réservoir.', show: 'Monte ou baisse la lance, appuie sur Eau pour arroser.', pads: [['l', 'Bas', '←', 'g'], ['r', 'Haut', '→', 'd'], ['a', 'Eau', 'Espace', 'bas']], act: k => [(k.r ? 1 : 0) - (k.l ? 1 : 0), k.a ? 1 : -1] }
 });
 Object.assign(SK.jump, { need: 1 }); Object.assign(SK.field, { need: 3 }); Object.assign(SK.house, { need: 1 }); Object.assign(SK.car, { need: 7 });
@@ -209,7 +209,7 @@ function attempt() {
 function reward(id, score) { // note sur 3 parcours inédits
   const l = brain(id), a = stars(id); l.hist.push(+score.toFixed(2)); if (l.hist.length > 80) l.hist.shift(); l.best = Math.max(l.best, score); const b = stars(id);
   if (b > a) { G.joy = Math.min(100, G.joy + 12); fan(); burst('conf', W / 2, H * .3, 40); toast(`${'★'.repeat(b)} ${SK[id].n} : ${fmt(score)}${unit(id, score)} en moyenne !`, 3600); checkOpen(); topSig = ''; }
-  addXp(id, 1);
+  addXp(id, 2 + 3 * b);
   if (id === 'field') G.fruits = Math.min(99, G.fruits + Math.floor(score / 2)); return b > a;
 }
 function status() {
@@ -375,7 +375,7 @@ function frame(t) {
     else { if ($('#sheet').hidden) skillFrame(dt, ms); drawTrain(); if (cur !== 'rocket') weatherFx(dt, 'jour'); }
     if (sec > 1) { const k = mode === 'sleep' ? .4 : 1; G.food = Math.max(0, G.food - sec * .022 * k); G.clean = Math.max(0, G.clean - sec * .014 * k); G.joy = Math.max(0, G.joy - sec * .018 * k); if (mode === 'home') G.energy = Math.min(100, G.energy + sec * .05); if (G.fruits < 3 && Math.random() < sec / 45) { G.fruits++; dock(); } sec = 0; top(); if (Math.random() < .2) save(); }
   }
-  drawParts(dt);
+  finish(); drawParts(dt);
 }
 addEventListener('pagehide', () => G.born && save()); document.addEventListener('visibilitychange', () => { if (document.hidden && G.born) save(); });
 resize(); if (load()) { mkHome(); go('home'); refreshWeather(true); potNotice(); landNotice(); } else { top(); dock(); eggSheet(); }
